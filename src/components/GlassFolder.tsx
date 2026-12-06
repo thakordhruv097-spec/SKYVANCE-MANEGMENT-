@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Lock, Plus } from 'lucide-react';
+import { Lock, Pencil, Plus } from 'lucide-react';
 
 export type FolderArtTone = 'aurora' | 'ember' | 'dusk' | 'verdant' | 'none';
 
@@ -21,6 +21,8 @@ interface GlassFolderProps {
   onOpen: () => void;
   onQuickAdd?: () => void;
   quickAddLabel?: string;
+  onRename?: () => void;
+  renameLabel?: string;
 }
 
 const ART_GRADIENTS: Record<FolderArtTone, string> = {
@@ -67,6 +69,8 @@ export const GlassFolder: React.FC<GlassFolderProps> = ({
   onOpen,
   onQuickAdd,
   quickAddLabel,
+  onRename,
+  renameLabel,
 }) => {
   const [hovered, setHovered] = useState(false);
 
@@ -292,22 +296,46 @@ export const GlassFolder: React.FC<GlassFolderProps> = ({
                 </div>
               </div>
 
-              {onQuickAdd && (
-                <button
-                  type="button"
-                  aria-label={quickAddLabel ?? `Quick add to ${label}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onQuickAdd();
-                  }}
-                  className={`relative z-20 flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border transition duration-200 ${
-                    isFrosted
-                      ? 'border-black/15 bg-[#121214] text-[#FFFFFF] shadow-[0_8px_18px_rgba(0,0,0,0.28)] hover:bg-[#000000] hover:text-[#C0FF00]'
-                      : 'border-white/15 bg-[#0E0E0E]/90 text-[#F2F3F5] shadow-[0_8px_18px_rgba(0,0,0,0.45)] hover:border-[#C0FF00] hover:text-[#C0FF00]'
-                  }`}
-                >
-                  <Plus size={16} strokeWidth={2.5} />
-                </button>
+              {(onRename || onQuickAdd) && (
+                <div className="relative z-20 flex shrink-0 items-center gap-1.5">
+                  {onRename && (
+                    <button
+                      type="button"
+                      aria-label={renameLabel ?? `Rename ${label} folder`}
+                      title="Rename folder"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRename();
+                      }}
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border transition duration-200 ${
+                        isFrosted
+                          ? 'border-black/15 bg-black/10 text-[#111827] hover:bg-[#121214] hover:text-[#FFFFFF]'
+                          : 'border-white/15 bg-[#0E0E0E]/85 text-[#CBD0D8] hover:border-[#C0FF00] hover:text-[#C0FF00]'
+                      }`}
+                    >
+                      <Pencil size={14} strokeWidth={2.2} />
+                    </button>
+                  )}
+
+                  {onQuickAdd && (
+                    <button
+                      type="button"
+                      aria-label={quickAddLabel ?? `Quick add to ${label}`}
+                      title="Upload to folder"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onQuickAdd();
+                      }}
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border transition duration-200 ${
+                        isFrosted
+                          ? 'border-black/15 bg-[#121214] text-[#FFFFFF] shadow-[0_8px_18px_rgba(0,0,0,0.28)] hover:bg-[#000000] hover:text-[#C0FF00]'
+                          : 'border-white/15 bg-[#0E0E0E]/90 text-[#F2F3F5] shadow-[0_8px_18px_rgba(0,0,0,0.45)] hover:border-[#C0FF00] hover:text-[#C0FF00]'
+                      }`}
+                    >
+                      <Plus size={16} strokeWidth={2.5} />
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           </div>

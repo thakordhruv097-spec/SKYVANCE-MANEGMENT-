@@ -2,11 +2,14 @@ import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
+  Check,
+  Copy,
   Download,
   Eye,
   FileSpreadsheet,
   FileText,
   Folder,
+  FolderInput,
   FolderPlus,
   Image as ImageIcon,
   LayoutGrid,
@@ -35,7 +38,11 @@ interface VaultViewProps {
   onAddVaultItems: (items: Omit<VaultItem, 'id'>[]) => void;
   onUpdateVaultItem: (id: string, updates: Partial<Omit<VaultItem, 'id'>>) => void;
   onDeleteVaultItem: (id: string) => void;
+  onBulkDeleteVaultItems: (ids: string[]) => void;
+  onMoveVaultItems: (ids: string[], targetPath: string[]) => void;
+  onCopyVaultItems: (ids: string[], targetPath: string[]) => void;
   onCreateFolder: (name: string, parentPath: string[]) => void;
+  onRenameFolder: (id: string, newName: string) => void;
   onDeleteFolder: (id: string) => void;
   onNotify: (msg: string) => void;
 }
@@ -125,7 +132,11 @@ export const VaultView: React.FC<VaultViewProps> = ({
   onAddVaultItems,
   onUpdateVaultItem,
   onDeleteVaultItem,
+  onBulkDeleteVaultItems,
+  onMoveVaultItems,
+  onCopyVaultItems,
   onCreateFolder,
+  onRenameFolder,
   onDeleteFolder,
   onNotify,
 }) => {
@@ -134,10 +145,31 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const [readDocId, setReadDocId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // Multi-file selection state
+  const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
+  const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
+  const [bulkConfirmDelete, setBulkConfirmDelete] = useState(false);
+
   // Create Subfolder modal state
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [folderError, setFolderError] = useState<string | null>(null);
+
+  // Rename Folder modal state
+  const [renameTarget, setRenameTarget] = useState<{
+    id: string;
+    name: string;
+    parentPath: string[];
+  } | null>(null);
+  const [renameFolderName, setRenameFolderName] = useState('');
+  const [renameFolderError, setRenameFolderError] = useState<string | null>(null);
+
+  // Move / Copy Documents modal state
+  const [transferModal, setTransferModal] = useState<{
+    docIds: string[];
+    preferredAction: 'move' | 'copy';
+  } | null>(null);
+  const [transferTargetKey, setTransferTargetKey] = useState('');
 
   // Shared Upload / Edit Document modal state
   const [docModal, setDocModal] = useState<
@@ -162,23 +194,70 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const selectedDoc = items.find((doc) => doc.id === readDocId) ?? null;
   const hasSearch = searchQuery.trim().length > 0;
 
+  // Ordered hierarchical tree of all folders (used in Upload/Edit dropdown & Move/Copy picker)
+  const folderTree = useMemo(() => {
+    const entries: {
+      id: string;
+      name: string;
+      path: string[];
+      key: string;
+      depth: number;
+      docCount: number;
+    }[] = [];
+    const seenKeys = new Set<string>();
+
+    const walk = (parent: string[], depth: number) => {
+      const children = folders.filter((f) => samePath(f.parentPath, parent));
+      for (const child of children) {
+        const fullPath = [...child.parentPath, child.name];
+        const key = pathKey(fullPath);
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        entries.push({
+          id: child.id,
+          name: child.name,
+          path: fullPath,
+          key,
+          depth,
+          docCount: items.filter((d) => samePath(d.folderPath, fullPath)).length,
+        });
+        walk(fullPath, depth + 1);
+      }
+    };
+
+    walk([], 0);
+
+    // Include any folder paths referenced by items if not explicitly listed in folders
+    items.forEach((doc) => {
+      if (doc.folderPath.length === 0) return;
+      const key = pathKey(doc.folderPath);
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        entries.push({
+          id: `orphan-${key}`,
+          name: doc.folderPath[doc.folderPath.length - 1],
+          path: doc.folderPath,
+          key,
+          depth: Math.max(0, doc.folderPath.length - 1),
+          docCount: items.filter((d) => samePath(d.folderPath, doc.folderPath)).length,
+        });
+      }
+    });
+
+    return entries;
+  }, [folders, items]);
+
   // All available folder paths for upload/edit dropdown
   const folderOptions = useMemo<SelectOption<string>[]>(() => {
-    const keys = new Set<string>();
-    folders.forEach((f) => {
-      keys.add(pathKey([...f.parentPath, f.name]));
-    });
-    items.forEach((doc) => {
-      if (doc.folderPath.length > 0) keys.add(pathKey(doc.folderPath));
-    });
-    clients.forEach((c) => {
-      if (c.name) keys.add(c.name);
-    });
-    keys.add('Skyvance (own)');
-    return Array.from(keys)
-      .sort((a, b) => a.localeCompare(b))
-      .map((k) => ({ value: k, label: k }));
-  }, [folders, items, clients]);
+    if (folderTree.length > 0) {
+      return folderTree.map((entry) => ({
+        value: entry.key,
+        label: entry.key,
+      }));
+    }
+    const fallback = clients.map((c) => c.name).filter(Boolean);
+    return fallback.map((name) => ({ value: name, label: name }));
+  }, [folderTree, clients]);
 
   // Subfolders directly under currentPath (filtered by current page search)
   const childFolders = useMemo(() => {
@@ -210,6 +289,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
         return {
           id: folder.id,
           name: folder.name,
+          parentPath: folder.parentPath,
           fullPath,
           nestedFoldersCount,
           docCount: subtreeDocs.length,
@@ -236,7 +316,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
     return items.filter((doc) => samePath(doc.folderPath, currentPath));
   }, [items, currentPath, searchQuery]);
 
-  // Current open folder record (for optional empty-folder delete)
+  // Current open folder record (for rename & optional empty-folder delete)
   const currentFolderRecord = useMemo(() => {
     if (currentPath.length === 0) return null;
     const parent = currentPath.slice(0, -1);
@@ -246,6 +326,142 @@ export const VaultView: React.FC<VaultViewProps> = ({
       null
     );
   }, [folders, currentPath]);
+
+  const visibleDocIdSet = useMemo(
+    () => new Set(visibleDocs.map((d) => d.id)),
+    [visibleDocs]
+  );
+  const selectedVisibleIds = useMemo(
+    () => selectedDocIds.filter((id) => visibleDocIdSet.has(id)),
+    [selectedDocIds, visibleDocIdSet]
+  );
+  const selectedVisibleSet = useMemo(
+    () => new Set(selectedVisibleIds),
+    [selectedVisibleIds]
+  );
+  const allVisibleSelected =
+    visibleDocs.length > 0 && selectedVisibleIds.length === visibleDocs.length;
+
+  const navigateToPath = (nextPath: string[]) => {
+    setCurrentPath(nextPath);
+    setConfirmDeleteId(null);
+    setSelectedDocIds([]);
+    setLastSelectedId(null);
+    setBulkConfirmDelete(false);
+  };
+
+  const toggleSelectDoc = (docId: string, shiftKey = false) => {
+    setBulkConfirmDelete(false);
+    if (shiftKey && lastSelectedId && lastSelectedId !== docId) {
+      const startIdx = visibleDocs.findIndex((d) => d.id === lastSelectedId);
+      const endIdx = visibleDocs.findIndex((d) => d.id === docId);
+      if (startIdx !== -1 && endIdx !== -1) {
+        const [from, to] =
+          startIdx < endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
+        const rangeIds = visibleDocs.slice(from, to + 1).map((d) => d.id);
+        setSelectedDocIds((prev) => Array.from(new Set([...prev, ...rangeIds])));
+        setLastSelectedId(docId);
+        return;
+      }
+    }
+
+    setSelectedDocIds((prev) =>
+      prev.includes(docId)
+        ? prev.filter((id) => id !== docId)
+        : [...prev, docId]
+    );
+    setLastSelectedId(docId);
+  };
+
+  const handleToggleSelectAll = () => {
+    setBulkConfirmDelete(false);
+    if (allVisibleSelected) {
+      setSelectedDocIds([]);
+      setLastSelectedId(null);
+    } else {
+      setSelectedDocIds(visibleDocs.map((d) => d.id));
+    }
+  };
+
+  const openRenameFolderModal = (
+    id: string,
+    name: string,
+    parentPath: string[]
+  ) => {
+    setRenameTarget({ id, name, parentPath });
+    setRenameFolderName(name);
+    setRenameFolderError(null);
+  };
+
+  const handleRenameFolderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renameTarget) return;
+    const clean = renameFolderName.trim();
+    if (!clean) {
+      setRenameFolderError('Enter a folder name.');
+      return;
+    }
+    if (clean.includes('/')) {
+      setRenameFolderError('Folder name cannot contain "/".');
+      return;
+    }
+    const duplicate = folders.some(
+      (f) =>
+        f.id !== renameTarget.id &&
+        samePath(f.parentPath, renameTarget.parentPath) &&
+        f.name.toLowerCase() === clean.toLowerCase()
+    );
+    if (duplicate) {
+      setRenameFolderError('A folder with this name already exists here.');
+      return;
+    }
+
+    const oldPath = [...renameTarget.parentPath, renameTarget.name];
+    const nextPath = [...renameTarget.parentPath, clean];
+    if (clean !== renameTarget.name) {
+      onRenameFolder(renameTarget.id, clean);
+      if (isDescendantOrSelf(currentPath, oldPath)) {
+        setCurrentPath([...nextPath, ...currentPath.slice(oldPath.length)]);
+      }
+    }
+    setRenameTarget(null);
+    setRenameFolderError(null);
+  };
+
+  const openTransferModal = (
+    docIds: string[],
+    preferredAction: 'move' | 'copy'
+  ) => {
+    const cleanIds = docIds.filter((id) => items.some((d) => d.id === id));
+    if (cleanIds.length === 0) return;
+
+    const firstDoc = items.find((d) => d.id === cleanIds[0]);
+    const currentKey = firstDoc ? pathKey(firstDoc.folderPath) : pathKey(currentPath);
+    const defaultOther =
+      folderTree.find((entry) => entry.key !== currentKey)?.key ??
+      folderTree[0]?.key ??
+      currentKey;
+
+    setTransferTargetKey(defaultOther);
+    setTransferModal({ docIds: cleanIds, preferredAction });
+  };
+
+  const handleConfirmTransfer = (action: 'move' | 'copy') => {
+    if (!transferModal || !transferTargetKey) return;
+    const targetPath = parsePathKey(transferTargetKey);
+    if (action === 'move') {
+      onMoveVaultItems(transferModal.docIds, targetPath);
+    } else {
+      onCopyVaultItems(transferModal.docIds, targetPath);
+    }
+    setTransferModal(null);
+    setSelectedDocIds([]);
+    setLastSelectedId(null);
+    setBulkConfirmDelete(false);
+    if (readDocId && transferModal.docIds.includes(readDocId)) {
+      setReadDocId(null);
+    }
+  };
 
   const resetModalForm = (targetPath?: string[]) => {
     const effective =
@@ -515,10 +731,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
             <>
               <button
                 type="button"
-                onClick={() => {
-                  setCurrentPath((prev) => prev.slice(0, -1));
-                  setConfirmDeleteId(null);
-                }}
+                onClick={() => navigateToPath(currentPath.slice(0, -1))}
                 aria-label="Back to parent folder"
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#282828] bg-[#161616] text-[#F2F3F5] hover:border-[#8C9199]/60 hover:bg-[#222222]"
               >
@@ -530,10 +743,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
               >
                 <button
                   type="button"
-                  onClick={() => {
-                    setCurrentPath([]);
-                    setConfirmDeleteId(null);
-                  }}
+                  onClick={() => navigateToPath([])}
                   className="text-[#8C9199] hover:text-[#FFFFFF]"
                 >
                   Vault
@@ -548,10 +758,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => {
-                            setCurrentPath(currentPath.slice(0, idx + 1));
-                            setConfirmDeleteId(null);
-                          }}
+                          onClick={() => navigateToPath(currentPath.slice(0, idx + 1))}
                           className="truncate text-[#8C9199] hover:text-[#FFFFFF]"
                         >
                           {seg}
@@ -561,6 +768,23 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   );
                 })}
               </nav>
+              {currentFolderRecord && (
+                <button
+                  type="button"
+                  aria-label="Rename current folder"
+                  title="Rename folder"
+                  onClick={() =>
+                    openRenameFolderModal(
+                      currentFolderRecord.id,
+                      currentFolderRecord.name,
+                      currentFolderRecord.parentPath
+                    )
+                  }
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#282828] bg-[#161616] text-[#8C9199] transition hover:border-[#C0FF00]/55 hover:text-[#C0FF00]"
+                >
+                  <Pencil size={13} />
+                </button>
+              )}
             </>
           ) : (
             <div className="flex items-center gap-2.5">
@@ -682,12 +906,17 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       }
                     />
                   }
-                  onOpen={() => {
-                    setCurrentPath(folder.fullPath);
-                    setConfirmDeleteId(null);
-                  }}
+                  onOpen={() => navigateToPath(folder.fullPath)}
                   onQuickAdd={() => openUploadModal(folder.fullPath)}
                   quickAddLabel={`Upload document to ${folder.name}`}
+                  onRename={() =>
+                    openRenameFolderModal(
+                      folder.id,
+                      folder.name,
+                      folder.parentPath
+                    )
+                  }
+                  renameLabel={`Rename ${folder.name} folder`}
                 />
               );
             })}
@@ -741,7 +970,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                         type="button"
                         onClick={() => {
                           onDeleteFolder(currentFolderRecord.id);
-                          setCurrentPath((prev) => prev.slice(0, -1));
+                          navigateToPath(currentPath.slice(0, -1));
                         }}
                         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#FF5A52]/35 bg-[#1B1212] px-5 py-2 text-[13.5px] font-bold text-[#FCA5A5] hover:border-[#FF5A52]/65"
                       >
@@ -753,86 +982,326 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 )}
               </div>
             ) : null
-          ) : viewMode === 'grid' ? (
-            <div>
-              {childFolders.length > 0 && !hasSearch && (
-                <h3 className="mb-3 text-[12px] font-bold uppercase tracking-wider text-[#787878]">
-                  Documents
-                </h3>
-              )}
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
-                {visibleDocs.map((doc) => {
-                  const isConfirmDelete = confirmDeleteId === doc.id;
-                  return (
-                    <article
-                      key={doc.id}
-                      className="cd flex flex-col gap-3 p-4 transition hover:border-[#3A3D42]"
+          ) : (
+            <div className="space-y-3">
+              {/* Documents Header + Multi-Select Controls & Bulk Action Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5">
+                  <h3 className="text-[12px] font-bold uppercase tracking-wider text-[#787878]">
+                    Documents · {visibleDocs.length}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={handleToggleSelectAll}
+                    aria-label={
+                      allVisibleSelected ? 'Deselect all documents' : 'Select all documents'
+                    }
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-bold transition ${
+                      allVisibleSelected
+                        ? 'border-[#C0FF00] bg-[#C0FF00]/15 text-[#C0FF00]'
+                        : 'border-[#282828] bg-[#161616] text-[#C9CDD3] hover:border-[#C0FF00]/50 hover:text-[#FFFFFF]'
+                    }`}
+                  >
+                    <Check size={12} strokeWidth={2.5} />
+                    <span>
+                      {allVisibleSelected ? 'Deselect All' : `Select All (${visibleDocs.length})`}
+                    </span>
+                  </button>
+                </div>
+
+                {selectedVisibleIds.length > 0 && (
+                  <div
+                    role="region"
+                    aria-label="Bulk file actions"
+                    className="flex flex-wrap items-center gap-2 rounded-full border border-[#C0FF00]/40 bg-[#151811] px-3.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
+                  >
+                    <span className="text-[12.5px] font-extrabold text-[#C0FF00]">
+                      {selectedVisibleIds.length} selected
+                    </span>
+                    <span className="h-3.5 w-[1px] bg-[#2D3127]" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => openTransferModal(selectedVisibleIds, 'move')}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#C0FF00] px-3.5 text-[12px] font-extrabold text-[#0E0E0E] hover:brightness-105"
                     >
-                      <div className="flex items-center justify-between gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => setReadDocId(doc.id)}
-                          className="group flex min-w-0 flex-1 items-center gap-3 text-left"
-                        >
-                          <span className="tile shrink-0 transition group-hover:border-[#C0FF00]/50">
-                            {renderFileIcon(doc.fileType)}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <h3
-                              className="truncate text-[14.5px] font-extrabold text-[#FFFFFF] transition group-hover:text-[#C0FF00]"
-                              title={doc.title}
-                            >
-                              {doc.title}
-                            </h3>
-                            <p className="truncate text-[12px] font-medium text-[#787878]">
-                              {hasSearch
-                                ? `${pathKey(doc.folderPath)} · ${doc.fileSize}`
-                                : `${doc.fileType} · ${doc.fileSize}`}
-                            </p>
-                          </div>
-                        </button>
-                      </div>
+                      <FolderInput size={13} />
+                      <span>Move to…</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openTransferModal(selectedVisibleIds, 'copy')}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#2E3229] bg-[#1E201B] px-3.5 text-[12px] font-bold text-[#F2F3F5] hover:border-[#C0FF00]/50"
+                    >
+                      <Copy size={12} />
+                      <span>Copy to…</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (bulkConfirmDelete) {
+                          onBulkDeleteVaultItems(selectedVisibleIds);
+                          setSelectedDocIds([]);
+                          setLastSelectedId(null);
+                          setBulkConfirmDelete(false);
+                        } else {
+                          setBulkConfirmDelete(true);
+                        }
+                      }}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-bold transition ${
+                        bulkConfirmDelete
+                          ? 'border-[#FF5A52] bg-[#FF5A52] text-[#FFFFFF]'
+                          : 'border-[#FF5A52]/35 bg-[#1B1212] text-[#FCA5A5] hover:border-[#FF5A52]/65'
+                      }`}
+                    >
+                      <Trash2 size={12} />
+                      <span>
+                        {bulkConfirmDelete
+                          ? `Confirm (${selectedVisibleIds.length})`
+                          : 'Delete'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Clear selected documents"
+                      onClick={() => {
+                        setSelectedDocIds([]);
+                        setLastSelectedId(null);
+                        setBulkConfirmDelete(false);
+                      }}
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-[#8C9199] hover:bg-white/10 hover:text-[#FFFFFF]"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+              </div>
 
-                      {doc.previewUrl && doc.fileType === 'Image' && (
-                        <button
-                          type="button"
-                          onClick={() => setReadDocId(doc.id)}
-                          className="relative h-28 w-full overflow-hidden rounded-[14px] border border-[#282828] bg-[#0E0E0E]"
-                        >
-                          <img
-                            src={doc.previewUrl}
-                            alt={doc.title}
-                            className="h-full w-full object-cover"
-                          />
-                        </button>
-                      )}
-
-                      <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                        <span className="text-[11.5px] font-semibold text-[#787878]">
-                          {doc.updatedAt}
-                        </span>
-
-                        <div className="flex items-center gap-1.5">
+              {viewMode === 'grid' ? (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                  {visibleDocs.map((doc) => {
+                    const isConfirmDelete = confirmDeleteId === doc.id;
+                    const isSelected = selectedVisibleSet.has(doc.id);
+                    return (
+                      <article
+                        key={doc.id}
+                        className={`cd flex flex-col gap-3 p-4 transition ${
+                          isSelected
+                            ? 'border-[#C0FF00]/70 bg-[#151811]'
+                            : 'hover:border-[#3A3D42]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
                           <button
                             type="button"
                             onClick={() => setReadDocId(doc.id)}
-                            aria-label={`Read ${doc.title}`}
-                            className="inline-flex h-8 items-center gap-1 rounded-full bg-gradient-to-br from-[#FFFFFF] via-[#F2F3F5] to-[#C9CDD3] px-3.5 text-[12px] font-extrabold text-[#0E0E0E] hover:brightness-105"
+                            className="group flex min-w-0 flex-1 items-center gap-3 text-left"
                           >
-                            <Eye size={13} />
-                            <span>Read</span>
+                            <span className="tile shrink-0 transition group-hover:border-[#C0FF00]/50">
+                              {renderFileIcon(doc.fileType)}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <h3
+                                className="truncate text-[14.5px] font-extrabold text-[#FFFFFF] transition group-hover:text-[#C0FF00]"
+                                title={doc.title}
+                              >
+                                {doc.title}
+                              </h3>
+                              <p className="truncate text-[12px] font-medium text-[#787878]">
+                                {hasSearch
+                                  ? `${pathKey(doc.folderPath)} · ${doc.fileSize}`
+                                  : `${doc.fileType} · ${doc.fileSize}`}
+                              </p>
+                            </div>
                           </button>
 
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={isSelected}
+                            aria-label={`Select ${doc.title}`}
+                            title="Select file (Shift+click for range)"
+                            onClick={(e) => toggleSelectDoc(doc.id, e.shiftKey)}
+                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border transition ${
+                              isSelected
+                                ? 'border-[#C0FF00] bg-[#C0FF00] text-[#0E0E0E]'
+                                : 'border-[#33363B] bg-[#121214] text-transparent hover:border-[#C0FF00]/65'
+                            }`}
+                          >
+                            <Check size={14} strokeWidth={3} />
+                          </button>
+                        </div>
+
+                        {doc.previewUrl && doc.fileType === 'Image' && (
+                          <button
+                            type="button"
+                            onClick={() => setReadDocId(doc.id)}
+                            className="relative h-28 w-full overflow-hidden rounded-[14px] border border-[#282828] bg-[#0E0E0E]"
+                          >
+                            <img
+                              src={doc.previewUrl}
+                              alt={doc.title}
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        )}
+
+                        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <span className="text-[11.5px] font-semibold text-[#787878]">
+                            {doc.updatedAt}
+                          </span>
+
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setReadDocId(doc.id)}
+                              aria-label={`Read ${doc.title}`}
+                              className="inline-flex h-8 items-center gap-1 rounded-full bg-gradient-to-br from-[#FFFFFF] via-[#F2F3F5] to-[#C9CDD3] px-3 text-[12px] font-extrabold text-[#0E0E0E] hover:brightness-105"
+                            >
+                              <Eye size={13} />
+                              <span>Read</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(doc)}
+                              aria-label={`Edit ${doc.title}`}
+                              className="inline-flex h-8 items-center gap-1 rounded-full border border-[#282828] bg-[#1E1E1E] px-2.5 text-[12px] font-bold text-[#F2F3F5] hover:border-[#8C9199]/60 hover:bg-[#282828]"
+                            >
+                              <Pencil size={12} />
+                              <span>Edit</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openTransferModal([doc.id], 'move')}
+                              aria-label={`Move or copy ${doc.title}`}
+                              title="Move or copy to another folder"
+                              className="inline-flex h-8 items-center gap-1 rounded-full border border-[#282828] bg-[#1E1E1E] px-2.5 text-[12px] font-bold text-[#C9CDD3] hover:border-[#C0FF00]/60 hover:text-[#C0FF00]"
+                            >
+                              <FolderInput size={12} />
+                              <span>Move / Copy</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isConfirmDelete) {
+                                  onDeleteVaultItem(doc.id);
+                                  setConfirmDeleteId(null);
+                                } else {
+                                  setConfirmDeleteId(doc.id);
+                                }
+                              }}
+                              aria-label={
+                                isConfirmDelete
+                                  ? `Confirm delete ${doc.title}`
+                                  : `Delete ${doc.title}`
+                              }
+                              className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[12px] font-bold transition ${
+                                isConfirmDelete
+                                  ? 'border-[#FF5A52] bg-[#FF5A52] text-[#FFFFFF]'
+                                  : 'border-[#FF5A52]/30 bg-[#1B1212] text-[#FCA5A5] hover:border-[#FF5A52]/65'
+                              }`}
+                            >
+                              <Trash2 size={12} />
+                              {isConfirmDelete && <span>Confirm</span>}
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                /* Clean Document List View */
+                <div className="cd p-4 xl:p-5">
+                  <div className="hidden pb-2 text-[11.5px] font-bold uppercase tracking-wider text-[#787878] lg:grid lg:grid-cols-[28px_minmax(0,2fr)_165px_85px_100px_250px] lg:items-center lg:gap-3">
+                    <span />
+                    <span>Document</span>
+                    <span>Folder</span>
+                    <span>Size</span>
+                    <span>Updated</span>
+                    <span className="text-right">Actions</span>
+                  </div>
+                  {visibleDocs.map((doc) => {
+                    const isConfirmDelete = confirmDeleteId === doc.id;
+                    const isSelected = selectedVisibleSet.has(doc.id);
+                    return (
+                      <div
+                        key={doc.id}
+                        className={`grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-t border-[#282828] py-3.5 lg:grid-cols-[28px_minmax(0,2fr)_165px_85px_100px_250px] ${
+                          isSelected ? 'bg-[#C0FF00]/[0.04]' : ''
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={isSelected}
+                          aria-label={`Select ${doc.title}`}
+                          onClick={(e) => toggleSelectDoc(doc.id, e.shiftKey)}
+                          className={`flex h-6 w-6 items-center justify-center rounded-[8px] border transition ${
+                            isSelected
+                              ? 'border-[#C0FF00] bg-[#C0FF00] text-[#0E0E0E]'
+                              : 'border-[#33363B] bg-[#121214] text-transparent hover:border-[#C0FF00]/65'
+                          }`}
+                        >
+                          <Check size={13} strokeWidth={3} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setReadDocId(doc.id)}
+                          className="group flex min-w-0 items-center gap-3 text-left"
+                        >
+                          <span className="tile transition group-hover:border-[#C0FF00]/50">
+                            {renderFileIcon(doc.fileType)}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="pn truncate group-hover:text-[#C0FF00]">
+                              {doc.title}
+                            </div>
+                            <div className="pc truncate">{doc.fileName}</div>
+                          </div>
+                        </button>
+
+                        <div className="hidden truncate text-[13px] font-semibold text-[#8C9199] lg:block">
+                          {pathKey(doc.folderPath)}
+                        </div>
+
+                        <div className="hidden text-[13px] font-bold text-[#F2F3F5] lg:block">
+                          {doc.fileSize}
+                        </div>
+
+                        <div className="hidden text-[12.5px] font-semibold text-[#787878] lg:block">
+                          {doc.updatedAt}
+                        </div>
+
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setReadDocId(doc.id)}
+                            className="rounded-full bg-gradient-to-br from-[#FFFFFF] via-[#F2F3F5] to-[#C9CDD3] px-3 py-1.5 text-[12px] font-extrabold text-[#0E0E0E]"
+                          >
+                            Read
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(doc)}
                             aria-label={`Edit ${doc.title}`}
-                            className="inline-flex h-8 items-center gap-1 rounded-full border border-[#282828] bg-[#1E1E1E] px-3 text-[12px] font-bold text-[#F2F3F5] hover:border-[#8C9199]/60 hover:bg-[#282828]"
+                            className="rounded-full border border-[#282828] bg-[#1E1E1E] px-2.5 py-1.5 text-[12px] font-bold text-[#F2F3F5]"
                           >
-                            <Pencil size={12} />
-                            <span>Edit</span>
+                            Edit
                           </button>
-
+                          <button
+                            type="button"
+                            onClick={() => openTransferModal([doc.id], 'move')}
+                            aria-label={`Move or copy ${doc.title}`}
+                            title="Move or copy"
+                            className="inline-flex items-center gap-1 rounded-full border border-[#282828] bg-[#1E1E1E] px-2.5 py-1.5 text-[12px] font-bold text-[#C9CDD3] hover:border-[#C0FF00]/60 hover:text-[#C0FF00]"
+                          >
+                            <FolderInput size={12} />
+                            <span className="hidden xl:inline">Move / Copy</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -848,110 +1317,20 @@ export const VaultView: React.FC<VaultViewProps> = ({
                                 ? `Confirm delete ${doc.title}`
                                 : `Delete ${doc.title}`
                             }
-                            className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[12px] font-bold transition ${
+                            className={`rounded-full border px-2.5 py-1.5 text-[12px] font-bold ${
                               isConfirmDelete
                                 ? 'border-[#FF5A52] bg-[#FF5A52] text-[#FFFFFF]'
-                                : 'border-[#FF5A52]/30 bg-[#1B1212] text-[#FCA5A5] hover:border-[#FF5A52]/65'
+                                : 'border-[#FF5A52]/30 bg-[#1B1212] text-[#FCA5A5]'
                             }`}
                           >
-                            <Trash2 size={12} />
-                            {isConfirmDelete && <span>Confirm</span>}
+                            <Trash2 size={13} />
                           </button>
                         </div>
                       </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            /* Clean Document List View */
-            <div className="cd p-4 xl:p-5">
-              <div className="hidden pb-2 text-[11.5px] font-bold uppercase tracking-wider text-[#787878] lg:grid lg:grid-cols-[minmax(0,2fr)_180px_90px_110px_190px] lg:gap-3">
-                <span>Document</span>
-                <span>Folder</span>
-                <span>Size</span>
-                <span>Updated</span>
-                <span className="text-right">Actions</span>
-              </div>
-              {visibleDocs.map((doc) => {
-                const isConfirmDelete = confirmDeleteId === doc.id;
-                return (
-                  <div
-                    key={doc.id}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-[#282828] py-3.5 lg:grid-cols-[minmax(0,2fr)_180px_90px_110px_190px]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setReadDocId(doc.id)}
-                      className="group flex min-w-0 items-center gap-3 text-left"
-                    >
-                      <span className="tile transition group-hover:border-[#C0FF00]/50">
-                        {renderFileIcon(doc.fileType)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="pn truncate group-hover:text-[#C0FF00]">
-                          {doc.title}
-                        </div>
-                        <div className="pc truncate">{doc.fileName}</div>
-                      </div>
-                    </button>
-
-                    <div className="hidden truncate text-[13px] font-semibold text-[#8C9199] lg:block">
-                      {pathKey(doc.folderPath)}
-                    </div>
-
-                    <div className="hidden text-[13px] font-bold text-[#F2F3F5] lg:block">
-                      {doc.fileSize}
-                    </div>
-
-                    <div className="hidden text-[12.5px] font-semibold text-[#787878] lg:block">
-                      {doc.updatedAt}
-                    </div>
-
-                    <div className="flex justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setReadDocId(doc.id)}
-                        className="rounded-full bg-gradient-to-br from-[#FFFFFF] via-[#F2F3F5] to-[#C9CDD3] px-3.5 py-1.5 text-[12px] font-extrabold text-[#0E0E0E]"
-                      >
-                        Read
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(doc)}
-                        aria-label={`Edit ${doc.title}`}
-                        className="rounded-full border border-[#282828] bg-[#1E1E1E] px-3 py-1.5 text-[12px] font-bold text-[#F2F3F5]"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isConfirmDelete) {
-                            onDeleteVaultItem(doc.id);
-                            setConfirmDeleteId(null);
-                          } else {
-                            setConfirmDeleteId(doc.id);
-                          }
-                        }}
-                        aria-label={
-                          isConfirmDelete
-                            ? `Confirm delete ${doc.title}`
-                            : `Delete ${doc.title}`
-                        }
-                        className={`rounded-full border px-2.5 py-1.5 text-[12px] font-bold ${
-                          isConfirmDelete
-                            ? 'border-[#FF5A52] bg-[#FF5A52] text-[#FFFFFF]'
-                            : 'border-[#FF5A52]/30 bg-[#1B1212] text-[#FCA5A5]'
-                        }`}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </motion.div>
@@ -1040,6 +1419,224 @@ export const VaultView: React.FC<VaultViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Rename Folder Modal */}
+      {renameTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-6"
+          onClick={() => setRenameTarget(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Rename Folder"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[440px] overflow-hidden rounded-[26px] border border-[#282828] bg-[#161616] shadow-[0_32px_90px_rgba(0,0,0,0.92)]"
+          >
+            <div className="flex items-center justify-between border-b border-[#282828] px-6 py-4">
+              <div>
+                <h3 className="text-[18px] font-extrabold text-[#FFFFFF]">
+                  Rename Folder
+                </h3>
+                <p className="mt-0.5 text-[12px] font-medium text-[#787878]">
+                  Location:{' '}
+                  {renameTarget.parentPath.length > 0
+                    ? `Vault / ${pathKey(renameTarget.parentPath)}`
+                    : 'Vault (Root)'}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close rename folder modal"
+                onClick={() => setRenameTarget(null)}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#282828] bg-[#1E1E1E] text-[#F2F3F5] hover:bg-[#282828]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleRenameFolderSubmit} className="space-y-4 p-6">
+              <div>
+                <label
+                  htmlFor="rename-folder-name"
+                  className="mb-1.5 block text-[13px] font-bold text-[#C9CDD3]"
+                >
+                  Folder name <span className="text-[#C0FF00]">*</span>
+                </label>
+                <input
+                  id="rename-folder-name"
+                  type="text"
+                  autoFocus
+                  value={renameFolderName}
+                  onChange={(e) => {
+                    setRenameFolderName(e.target.value);
+                    setRenameFolderError(null);
+                  }}
+                  placeholder="Enter new folder name"
+                  className={`min-h-[46px] w-full rounded-full border bg-[#0E0E0E] px-4 py-2.5 text-[14px] font-medium text-[#F2F3F5] placeholder-[#787878] outline-none focus:border-[#C0FF00]/65 ${
+                    renameFolderError ? 'border-[#FF5A52]' : 'border-[#282828]'
+                  }`}
+                />
+                {renameFolderError && (
+                  <p className="mt-1.5 text-[12px] font-semibold text-[#FCA5A5]">
+                    {renameFolderError}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setRenameTarget(null)}
+                  className="min-h-[42px] rounded-full border border-[#282828] bg-[#222222] px-5 py-2 text-[13px] font-bold text-[#C9CDD3]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-[42px] rounded-full bg-[#C0FF00] px-5 py-2 text-[13px] font-extrabold text-[#0E0E0E]"
+                >
+                  Save Name
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Move / Copy Documents Modal */}
+      {transferModal && (() => {
+        const sourceItems = items.filter((d) =>
+          transferModal.docIds.includes(d.id)
+        );
+        const destPath = parsePathKey(transferTargetKey);
+        const allAlreadyInDest =
+          sourceItems.length > 0 &&
+          sourceItems.every((d) => samePath(d.folderPath, destPath));
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-6"
+            onClick={() => setTransferModal(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Move or Copy Documents"
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[88vh] w-full max-w-[480px] flex-col overflow-hidden rounded-[26px] border border-[#282828] bg-[#161616] shadow-[0_32px_90px_rgba(0,0,0,0.92)]"
+            >
+              <div className="flex items-center justify-between border-b border-[#282828] px-6 py-4">
+                <div className="min-w-0">
+                  <h3 className="text-[18px] font-extrabold text-[#FFFFFF]">
+                    Move or Copy{' '}
+                    {sourceItems.length === 1
+                      ? 'Document'
+                      : `${sourceItems.length} Documents`}
+                  </h3>
+                  <p className="mt-0.5 truncate text-[12px] font-medium text-[#787878]">
+                    {sourceItems.length === 1
+                      ? sourceItems[0].title
+                      : `${sourceItems.length} files selected`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close move or copy modal"
+                  onClick={() => setTransferModal(null)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#282828] bg-[#1E1E1E] text-[#F2F3F5] hover:bg-[#282828]"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-2 overflow-y-auto p-5">
+                <div className="mb-1 text-[11.5px] font-bold uppercase tracking-wider text-[#787878]">
+                  Choose Destination Folder
+                </div>
+                {folderTree.map((entry) => {
+                  const active = transferTargetKey === entry.key;
+                  const isCurrentSource =
+                    sourceItems.length > 0 &&
+                    sourceItems.every((d) => samePath(d.folderPath, entry.path));
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => setTransferTargetKey(entry.key)}
+                      style={{ paddingLeft: `${14 + entry.depth * 18}px` }}
+                      className={`flex w-full items-center justify-between gap-2 rounded-[14px] border pr-3.5 py-2.5 text-left transition ${
+                        active
+                          ? 'border-[#C0FF00] bg-[#C0FF00]/12 text-[#FFFFFF]'
+                          : 'border-[#262626] bg-[#101012] text-[#C9CDD3] hover:border-[#3A3D42] hover:bg-[#18181B]'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <Folder
+                          size={15}
+                          className={active ? 'shrink-0 text-[#C0FF00]' : 'shrink-0 text-[#8C9199]'}
+                        />
+                        <span className="truncate text-[13.5px] font-bold">
+                          {entry.name}
+                        </span>
+                        {isCurrentSource && (
+                          <span className="shrink-0 rounded-full border border-[#282828] bg-[#1E1E1E] px-2 py-0.5 text-[10px] font-bold text-[#8C9199]">
+                            Current
+                          </span>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-[11.5px] font-semibold text-[#787878]">
+                        {entry.docCount} {entry.docCount === 1 ? 'file' : 'files'}
+                      </span>
+                    </button>
+                  );
+                })}
+                {allAlreadyInDest && (
+                  <p className="pt-1 text-[11.5px] font-medium text-[#8C9199]">
+                    Selected files are already in this folder — pick another folder to Move, or click Copy Here to duplicate.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#282828] bg-[#161616] px-6 py-4">
+                <button
+                  type="button"
+                  onClick={() => setTransferModal(null)}
+                  className="min-h-[42px] rounded-full border border-[#282828] bg-[#222222] px-4 py-2 text-[13px] font-bold text-[#C9CDD3]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!transferTargetKey}
+                  onClick={() => handleConfirmTransfer('copy')}
+                  className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-5 py-2 text-[13px] font-extrabold transition disabled:opacity-45 ${
+                    transferModal.preferredAction === 'copy'
+                      ? 'bg-[#C0FF00] text-[#0E0E0E]'
+                      : 'border border-[#282828] bg-[#222222] text-[#F2F3F5] hover:border-[#C0FF00]/60'
+                  }`}
+                >
+                  <Copy size={13} />
+                  <span>Copy Here</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!transferTargetKey || allAlreadyInDest}
+                  onClick={() => handleConfirmTransfer('move')}
+                  className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-5 py-2 text-[13px] font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                    transferModal.preferredAction === 'move'
+                      ? 'bg-[#C0FF00] text-[#0E0E0E]'
+                      : 'border border-[#282828] bg-[#222222] text-[#F2F3F5] hover:border-[#C0FF00]/60'
+                  }`}
+                >
+                  <FolderInput size={13} />
+                  <span>Move Here</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Read Document Modal */}
       {selectedDoc && (
@@ -1150,7 +1747,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#282828] px-6 py-4">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => openEditModal(selectedDoc)}
@@ -1158,6 +1755,15 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 >
                   <Pencil size={14} />
                   <span>Edit</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openTransferModal([selectedDoc.id], 'move')}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#282828] bg-[#222222] px-4 py-2 text-[13px] font-bold text-[#F2F3F5] hover:border-[#C0FF00]/55 hover:text-[#C0FF00]"
+                >
+                  <FolderInput size={14} />
+                  <span>Move / Copy</span>
                 </button>
 
                 <button

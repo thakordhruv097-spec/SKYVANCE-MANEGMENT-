@@ -273,6 +273,59 @@ export function App() {
     showToast('Document deleted');
   };
 
+  const handleBulkDeleteVaultItems = (ids: string[]) => {
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    setVaultItems((prev) => prev.filter((item) => !idSet.has(item.id)));
+    showToast(
+      ids.length === 1 ? 'Document deleted' : `Deleted ${ids.length} documents`
+    );
+  };
+
+  const handleMoveVaultItems = (ids: string[], targetPath: string[]) => {
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    setVaultItems((prev) =>
+      prev.map((item) =>
+        idSet.has(item.id) ? { ...item, folderPath: targetPath } : item
+      )
+    );
+    const destName = targetPath[targetPath.length - 1] ?? 'Vault';
+    showToast(
+      ids.length === 1
+        ? `Moved document to "${destName}"`
+        : `Moved ${ids.length} documents to "${destName}"`
+    );
+  };
+
+  const handleCopyVaultItems = (ids: string[], targetPath: string[]) => {
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    const now = Date.now();
+    const sameFolder = (a: string[], b: string[]) =>
+      a.length === b.length && a.every((seg, i) => seg === b[i]);
+
+    setVaultItems((prev) => {
+      const copies: VaultItem[] = prev
+        .filter((item) => idSet.has(item.id))
+        .map((item, idx) => ({
+          ...item,
+          id: `doc-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          title: sameFolder(item.folderPath, targetPath)
+            ? `${item.title} (Copy)`
+            : item.title,
+          folderPath: targetPath,
+        }));
+      return [...copies, ...prev];
+    });
+    const destName = targetPath[targetPath.length - 1] ?? 'Vault';
+    showToast(
+      ids.length === 1
+        ? `Copied document to "${destName}"`
+        : `Copied ${ids.length} documents to "${destName}"`
+    );
+  };
+
   const handleCreateVaultFolder = (name: string, parentPath: string[]) => {
     const newFolder: VaultFolderItem = {
       id: `fld-${Date.now()}`,
@@ -281,6 +334,47 @@ export function App() {
     };
     setVaultFolders((prev) => [...prev, newFolder]);
     showToast(`Created folder "${name}"`);
+  };
+
+  const handleRenameVaultFolder = (id: string, newName: string) => {
+    const clean = newName.trim();
+    if (!clean) return;
+    const target = vaultFolders.find((f) => f.id === id);
+    if (!target || target.name === clean) return;
+
+    const oldPath = [...target.parentPath, target.name];
+    const nextPath = [...target.parentPath, clean];
+    const hasPrefix = (prefix: string[], full: string[]) =>
+      full.length >= prefix.length &&
+      prefix.every((seg, idx) => full[idx] === seg);
+
+    setVaultFolders((prev) =>
+      prev.map((folder) => {
+        if (folder.id === id) {
+          return { ...folder, name: clean };
+        }
+        if (hasPrefix(oldPath, folder.parentPath)) {
+          return {
+            ...folder,
+            parentPath: [...nextPath, ...folder.parentPath.slice(oldPath.length)],
+          };
+        }
+        return folder;
+      })
+    );
+
+    setVaultItems((prev) =>
+      prev.map((item) =>
+        hasPrefix(oldPath, item.folderPath)
+          ? {
+              ...item,
+              folderPath: [...nextPath, ...item.folderPath.slice(oldPath.length)],
+            }
+          : item
+      )
+    );
+
+    showToast(`Renamed folder to "${clean}"`);
   };
 
   const handleDeleteVaultFolder = (id: string) => {
@@ -473,7 +567,11 @@ export function App() {
             onAddVaultItems={handleAddVaultItems}
             onUpdateVaultItem={handleUpdateVaultItem}
             onDeleteVaultItem={handleDeleteVaultItem}
+            onBulkDeleteVaultItems={handleBulkDeleteVaultItems}
+            onMoveVaultItems={handleMoveVaultItems}
+            onCopyVaultItems={handleCopyVaultItems}
             onCreateFolder={handleCreateVaultFolder}
+            onRenameFolder={handleRenameVaultFolder}
             onDeleteFolder={handleDeleteVaultFolder}
             onNotify={showToast}
           />
