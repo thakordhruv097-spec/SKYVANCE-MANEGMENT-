@@ -3,18 +3,23 @@ import { ActiveProjectsCard } from './components/ActiveProjectsCard';
 import { ClientsCard } from './components/ClientsCard';
 import { DeadlinesCard } from './components/DeadlinesCard';
 import { KpiCards } from './components/KpiCards';
+import { LoginPage } from './components/LoginPage';
 import { NewProjectPage } from './components/NewProjectPage';
+import { ProjectDetailDrawer } from './components/ProjectDetailDrawer';
 import { ProjectsView } from './components/ProjectsView';
 import { RevenueCard } from './components/RevenueCard';
 import { SectionPlaceholder } from './components/SectionPlaceholder';
 import { Sidebar } from './components/Sidebar';
 import { TasksCard } from './components/TasksCard';
 import { TopBar } from './components/TopBar';
+import { VaultView } from './components/VaultView';
 import {
   INITIAL_CLIENTS,
   INITIAL_NOTIFICATIONS,
   INITIAL_PROJECTS,
   INITIAL_TASKS,
+  INITIAL_VAULT_FOLDERS,
+  INITIAL_VAULT_ITEMS,
   REVENUE_HISTORY,
   WEEKLY_DEADLINES,
 } from './data/mockData';
@@ -23,14 +28,27 @@ import type {
   ProjectCategory,
   ProjectItem,
   ProjectStatus,
+  VaultFolderItem,
+  VaultItem,
 } from './types/dashboard';
 
 export function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('skyvance_auth') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>('All');
   const [projects, setProjects] = useState<ProjectItem[]>(INITIAL_PROJECTS);
+  const [vaultFolders, setVaultFolders] = useState<VaultFolderItem[]>(
+    INITIAL_VAULT_FOLDERS
+  );
+  const [vaultItems, setVaultItems] = useState<VaultItem[]>(INITIAL_VAULT_ITEMS);
   const [tasks, setTasks] = useState(INITIAL_TASKS);
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const [projectForm, setProjectForm] = useState<
@@ -38,6 +56,7 @@ export function App() {
     | { mode: 'edit'; projectId: string; returnTo: NavSection }
     | null
   >(null);
+  const [openedProjectId, setOpenedProjectId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -225,8 +244,72 @@ export function App() {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
   };
 
+  const handleAddVaultItem = (item: Omit<VaultItem, 'id'>) => {
+    const newId = `doc-${Date.now()}`;
+    setVaultItems((prev) => [{ ...item, id: newId }, ...prev]);
+    showToast(`Uploaded "${item.title}"`);
+  };
+
+  const handleUpdateVaultItem = (
+    id: string,
+    updates: Partial<Omit<VaultItem, 'id'>>
+  ) => {
+    setVaultItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...updates } : item))
+    );
+    showToast('Document updated');
+  };
+
+  const handleDeleteVaultItem = (id: string) => {
+    setVaultItems((prev) => prev.filter((item) => item.id !== id));
+    showToast('Document deleted');
+  };
+
+  const handleCreateVaultFolder = (name: string, parentPath: string[]) => {
+    const newFolder: VaultFolderItem = {
+      id: `fld-${Date.now()}`,
+      name,
+      parentPath,
+    };
+    setVaultFolders((prev) => [...prev, newFolder]);
+    showToast(`Created folder "${name}"`);
+  };
+
+  const handleDeleteVaultFolder = (id: string) => {
+    setVaultFolders((prev) => prev.filter((f) => f.id !== id));
+    showToast('Empty folder removed');
+  };
+
+  const handleLoginSuccess = ({
+    email,
+    remember,
+  }: {
+    email: string;
+    remember: boolean;
+  }) => {
+    try {
+      if (remember) {
+        window.localStorage.setItem('skyvance_auth', '1');
+      } else {
+        window.localStorage.removeItem('skyvance_auth');
+      }
+    } catch {
+      // Ignore storage access errors in restricted modes
+    }
+    setIsAuthenticated(true);
+    showToast(`Welcome back — signed in as ${email}`);
+  };
+
   const handleLogout = () => {
-    showToast('Session active — auth flow will be connected next');
+    try {
+      window.localStorage.removeItem('skyvance_auth');
+    } catch {
+      // Ignore storage access errors in restricted modes
+    }
+    setOpenedProjectId(null);
+    setProjectForm(null);
+    setMobileMenuOpen(false);
+    setIsAuthenticated(false);
   };
 
   const handleSelectRecentClient = (filterTerm: string, fullName: string) => {
@@ -246,6 +329,13 @@ export function App() {
       ? projects.find((proj) => proj.id === projectForm.projectId) ?? null
       : null;
 
+  const openedProject =
+    projects.find((proj) => proj.id === openedProjectId) ?? null;
+
+  if (!isAuthenticated) {
+    return <LoginPage onLoginSuccess={handleLoginSuccess} />;
+  }
+
   return (
     <div
       className="min-h-screen w-full overflow-x-hidden bg-[#0E0E0E] lg:flex lg:h-screen lg:overflow-hidden"
@@ -257,6 +347,7 @@ export function App() {
       <Sidebar
         activeSection={projectForm ? 'projects' : activeSection}
         onSelectSection={(section) => {
+          setOpenedProjectId(null);
           setProjectForm(null);
           setActiveSection(section);
         }}
@@ -271,7 +362,10 @@ export function App() {
         <TopBar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          onOpenNewProject={handleOpenNewProject}
+          onOpenNewProject={() => {
+            setOpenedProjectId(null);
+            handleOpenNewProject();
+          }}
           notifications={notifications}
           onMarkAllRead={handleMarkAllRead}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
@@ -316,6 +410,7 @@ export function App() {
                   activeCategory={activeCategory}
                   onCategoryChange={setActiveCategory}
                   searchQuery={searchQuery}
+                  onOpenProject={setOpenedProjectId}
                   onUpdateProjectProgress={handleUpdateProjectProgress}
                   onUpdateProjectStatus={handleUpdateProjectStatus}
                   onDeleteProject={handleDeleteProject}
@@ -347,12 +442,20 @@ export function App() {
             projects={projects}
             searchQuery={searchQuery}
             onOpenNewProject={handleOpenNewProject}
-            onEditProject={handleOpenEditProject}
-            onUpdateProject={handleUpdateProject}
-            onToggleMilestone={handleToggleMilestone}
-            onAddMilestone={handleAddMilestone}
-            onDeleteMilestone={handleDeleteMilestone}
-            onDeleteProject={handleDeleteProject}
+            onOpenProject={setOpenedProjectId}
+          />
+        ) : activeSection === 'vault' ? (
+          <VaultView
+            items={vaultItems}
+            folders={vaultFolders}
+            clients={INITIAL_CLIENTS}
+            searchQuery={searchQuery}
+            onAddVaultItem={handleAddVaultItem}
+            onUpdateVaultItem={handleUpdateVaultItem}
+            onDeleteVaultItem={handleDeleteVaultItem}
+            onCreateFolder={handleCreateVaultFolder}
+            onDeleteFolder={handleDeleteVaultFolder}
+            onNotify={showToast}
           />
         ) : (
           <SectionPlaceholder
@@ -361,6 +464,20 @@ export function App() {
           />
         )}
       </main>
+
+      <ProjectDetailDrawer
+        project={openedProject}
+        onClose={() => setOpenedProjectId(null)}
+        onEditProject={(projectId) => {
+          setOpenedProjectId(null);
+          handleOpenEditProject(projectId);
+        }}
+        onUpdateProject={handleUpdateProject}
+        onToggleMilestone={handleToggleMilestone}
+        onAddMilestone={handleAddMilestone}
+        onDeleteMilestone={handleDeleteMilestone}
+        onDeleteProject={handleDeleteProject}
+      />
 
       {toastMessage && (
         <div

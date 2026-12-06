@@ -3,6 +3,7 @@ import { Menu, X } from 'lucide-react';
 import { USER_PROFILE } from '../data/mockData';
 import type { NotificationItem } from '../types/dashboard';
 import { BellIcon, PlusIcon, SearchIcon } from './Icons';
+import { WordsPullUpMultiStyle } from './WordsPullUp';
 
 interface TopBarProps {
   searchQuery: string;
@@ -51,7 +52,12 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
         <div className="min-w-0">
           <h1 className="hi m-0">
-            Hello, <b>{USER_PROFILE.firstName}</b>
+            <WordsPullUpMultiStyle
+              segments={[
+                { text: 'Hello,' },
+                { text: USER_PROFILE.firstName, className: 'text-[#C0FF00]' },
+              ]}
+            />
           </h1>
         </div>
       </div>

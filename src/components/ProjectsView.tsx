@@ -16,7 +16,6 @@ import {
   SmartphoneIcon,
   TasksIcon,
 } from './Icons';
-import { ProjectDetailDrawer } from './ProjectDetailDrawer';
 import { SkyvanceSelect, type SelectOption } from './SkyvanceSelect';
 import { StatusBadge } from './StatusBadge';
 
@@ -24,12 +23,7 @@ interface ProjectsViewProps {
   projects: ProjectItem[];
   searchQuery: string;
   onOpenNewProject: () => void;
-  onEditProject?: (projectId: string) => void;
-  onUpdateProject: (id: string, patch: Partial<ProjectItem>) => void;
-  onToggleMilestone: (projectId: string, milestoneId: string) => void;
-  onAddMilestone: (projectId: string, title: string, dueDate?: string) => void;
-  onDeleteMilestone: (projectId: string, milestoneId: string) => void;
-  onDeleteProject: (id: string) => void;
+  onOpenProject: (id: string) => void;
 }
 
 type StatusFilter = 'All' | ProjectStatus;
@@ -79,21 +73,12 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   projects,
   searchQuery,
   onOpenNewProject,
-  onEditProject,
-  onUpdateProject,
-  onToggleMilestone,
-  onAddMilestone,
-  onDeleteMilestone,
-  onDeleteProject,
+  onOpenProject,
 }) => {
   const [categoryFilter, setCategoryFilter] = useState<ProjectCategory>('All');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
   const [sortBy, setSortBy] = useState<SortOption>('progress-desc');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-
-  const selectedProject =
-    projects.find((p) => p.id === selectedProjectId) ?? null;
 
   const stats = useMemo(() => {
     const total = projects.length;
@@ -352,11 +337,17 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                 className="cd flex flex-col gap-4 p-4 transition hover:border-[#3A3D42] xl:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="tile">{renderProjectIcon(project.iconType)}</span>
+                  <button
+                    type="button"
+                    onClick={() => onOpenProject(project.id)}
+                    className="group flex min-w-0 items-center gap-3 text-left"
+                  >
+                    <span className="tile transition group-hover:border-[#C0FF00]/50">
+                      {renderProjectIcon(project.iconType)}
+                    </span>
                     <div className="min-w-0">
                       <h3
-                        className="truncate text-[15.5px] font-extrabold text-[#FFFFFF]"
+                        className="truncate text-[15.5px] font-extrabold text-[#FFFFFF] transition group-hover:text-[#C0FF00]"
                         title={project.name}
                       >
                         {project.name}
@@ -368,7 +359,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                         {project.client}
                       </p>
                     </div>
-                  </div>
+                  </button>
 
                   <StatusBadge status={project.status} className="shrink-0" />
                 </div>
@@ -424,7 +415,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => setSelectedProjectId(project.id)}
+                    onClick={() => onOpenProject(project.id)}
                     className="rounded-full bg-gradient-to-br from-[#FFFFFF] via-[#F2F3F5] to-[#C9CDD3] px-4 py-1.5 text-[12px] font-extrabold text-[#0E0E0E] hover:brightness-105"
                   >
                     Manage
@@ -455,17 +446,23 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                 key={project.id}
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-[#282828] py-3.5 lg:grid-cols-[minmax(0,1.8fr)_64px_96px_92px_minmax(100px,1fr)_78px_106px_80px]"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="tile">{renderProjectIcon(project.iconType)}</span>
+                <button
+                  type="button"
+                  onClick={() => onOpenProject(project.id)}
+                  className="group flex min-w-0 items-center gap-3 text-left"
+                >
+                  <span className="tile transition group-hover:border-[#C0FF00]/50">
+                    {renderProjectIcon(project.iconType)}
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <div className="pn truncate" title={project.name}>
+                    <div className="pn truncate transition group-hover:text-[#C0FF00]" title={project.name}>
                       {project.name}
                     </div>
                     <div className="pc truncate" title={project.client}>
                       {project.client}
                     </div>
                   </div>
-                </div>
+                </button>
 
                 <div className="hidden text-[13px] font-bold text-[#C9CDD3] lg:block">
                   {project.category}
@@ -508,7 +505,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                 <div className="col-span-2 flex justify-end lg:col-span-1">
                   <button
                     type="button"
-                    onClick={() => setSelectedProjectId(project.id)}
+                    onClick={() => onOpenProject(project.id)}
                     className="rounded-full bg-gradient-to-br from-[#FFFFFF] via-[#F2F3F5] to-[#C9CDD3] px-4 py-1.5 text-[12px] font-extrabold text-[#0E0E0E] hover:brightness-105"
                   >
                     Manage
@@ -519,17 +516,6 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
           })}
         </div>
       )}
-
-      <ProjectDetailDrawer
-        project={selectedProject}
-        onClose={() => setSelectedProjectId(null)}
-        onEditProject={onEditProject}
-        onUpdateProject={onUpdateProject}
-        onToggleMilestone={onToggleMilestone}
-        onAddMilestone={onAddMilestone}
-        onDeleteMilestone={onDeleteMilestone}
-        onDeleteProject={onDeleteProject}
-      />
     </div>
   );
 };

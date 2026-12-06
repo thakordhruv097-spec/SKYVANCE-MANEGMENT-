@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Trash2, X } from 'lucide-react';
+import { ExternalLink, MapPin, Trash2, X } from 'lucide-react';
+import { buildGoogleMapsUrl } from '../utils/projectHelpers';
+import { LocationMap } from './LocationMap';
 import type {
   ProjectCategory,
   ProjectItem,
@@ -353,8 +355,82 @@ export const ProjectDetailDrawer: React.FC<ProjectDetailDrawerProps> = ({
               </div>
             </div>
 
-            {/* Right Column: Milestones, Scope & Tech Stack */}
+            {/* Right Column: Client Location Map, Milestones, Scope & Tech Stack */}
             <div className="flex flex-col gap-4 lg:col-span-7">
+              {/* Interactive Client Location Map */}
+              <div className="rounded-[22px] border border-[#282828] bg-[#161616] p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <MapPin size={15} className="text-[#C0FF00]" />
+                    <span className="text-[14px] font-extrabold text-[#FFFFFF]">
+                      Client Location
+                    </span>
+                  </div>
+                  {buildGoogleMapsUrl(
+                    project.clientLocation || project.client,
+                    project.clientCoordinates,
+                    project.googleMapsUrl
+                  ) && (
+                    <a
+                      href={
+                        buildGoogleMapsUrl(
+                          project.clientLocation || project.client,
+                          project.clientCoordinates,
+                          project.googleMapsUrl
+                        ) ?? '#'
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#282828] bg-[#1E1E1E] px-3 py-1 text-[11.5px] font-bold text-[#C0FF00] transition hover:border-[#C0FF00]/60 hover:bg-[#282828]"
+                    >
+                      <span>Open Google Maps</span>
+                      <ExternalLink size={11} />
+                    </a>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <LocationMap
+                    key={project.id}
+                    location={project.clientLocation || project.client}
+                    coordinates={project.clientCoordinates || 'Tap Maps for directions'}
+                    googleMapsUrl={project.googleMapsUrl}
+                  />
+
+                  <div className="min-w-0 flex-1 space-y-2 text-[12.5px]">
+                    <div>
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-[#787878]">
+                        Address / City
+                      </span>
+                      <span className="font-bold text-[#F2F3F5]">
+                        {project.clientLocation || project.client}
+                      </span>
+                    </div>
+                    {project.clientCoordinates && (
+                      <div>
+                        <span className="block text-[11px] font-bold uppercase tracking-wider text-[#787878]">
+                          Coordinates
+                        </span>
+                        <span className="font-mono font-semibold text-[#C9CDD3]">
+                          {project.clientCoordinates}
+                        </span>
+                      </div>
+                    )}
+                    {project.clientContact && (
+                      <div>
+                        <span className="block text-[11px] font-bold uppercase tracking-wider text-[#787878]">
+                          Primary contact
+                        </span>
+                        <span className="font-semibold text-[#C9CDD3]">
+                          {project.clientContact}
+                          {project.clientPhone ? ` · ${project.clientPhone}` : ''}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               {/* Milestones Checklist */}
               <div className="rounded-[22px] border border-[#282828] bg-[#161616] p-4">
                 <div className="mb-3 flex items-center justify-between gap-2">

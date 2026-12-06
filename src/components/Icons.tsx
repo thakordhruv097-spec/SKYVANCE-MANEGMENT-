@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface IconProps {
   size?: number;
@@ -7,54 +7,59 @@ interface IconProps {
   className?: string;
 }
 
-export const LogoMarkIcon: React.FC<IconProps> = ({ size = 38 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 100 100"
-    fill="none"
-    aria-hidden="true"
-  >
-    <defs>
-      <radialGradient id="sv-icon-bg" cx="50%" cy="44%" r="60%">
-        <stop offset="0%" stopColor="#282828" />
-        <stop offset="62%" stopColor="#171717" />
-        <stop offset="100%" stopColor="#0E0E0E" />
-      </radialGradient>
-      <linearGradient id="sv-logo-silver" x1="12%" y1="18%" x2="88%" y2="85%">
-        <stop offset="0%" stopColor="#C9CDD3" />
-        <stop offset="28%" stopColor="#FFFFFF" />
-        <stop offset="50%" stopColor="#C9CDD3" />
-        <stop offset="72%" stopColor="#F2F3F5" />
-        <stop offset="92%" stopColor="#8C9199" />
-        <stop offset="100%" stopColor="#C9CDD3" />
-      </linearGradient>
-      <linearGradient id="sv-chevron-silver" x1="15%" y1="15%" x2="85%" y2="90%">
-        <stop offset="0%" stopColor="#FFFFFF" />
-        <stop offset="48%" stopColor="#F2F3F5" />
-        <stop offset="82%" stopColor="#C9CDD3" />
-        <stop offset="100%" stopColor="#8C9199" />
-      </linearGradient>
-    </defs>
-    <rect width="100" height="100" rx="24" fill="url(#sv-icon-bg)" />
-    {/* Outer tapered flat-top A-arch */}
-    <path
-      d="M44.2 27.2 H55.8 L75.3 74.5 H62.7 L50 43 L37.3 74.5 H24.7 Z"
-      fill="url(#sv-logo-silver)"
-      stroke="url(#sv-logo-silver)"
-      strokeWidth="1.2"
-      strokeLinejoin="round"
-    />
-    {/* Inner rounded-cap chevron */}
-    <path
-      d="M44.7 66.5 L50 60.8 L55.3 66.5"
-      stroke="url(#sv-chevron-silver)"
-      strokeWidth="5.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
+export const LogoMarkIcon: React.FC<IconProps> = ({ size = 38 }) => {
+  const uid = useId();
+  const bgId = `sv-icon-bg-${uid}`;
+  const silverId = `sv-logo-silver-${uid}`;
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 100 100"
+      fill="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id={bgId} cx="50%" cy="44%" r="62%">
+          <stop offset="0%" stopColor="#282828" />
+          <stop offset="64%" stopColor="#151515" />
+          <stop offset="100%" stopColor="#0B0B0B" />
+        </radialGradient>
+        <linearGradient
+          id={silverId}
+          gradientUnits="userSpaceOnUse"
+          x1="18"
+          y1="24"
+          x2="80"
+          y2="76"
+        >
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="28%" stopColor="#F2F3F5" />
+          <stop offset="56%" stopColor="#C9CDD3" />
+          <stop offset="82%" stopColor="#DDE0E5" />
+          <stop offset="100%" stopColor="#9CA2AB" />
+        </linearGradient>
+      </defs>
+      <rect width="100" height="100" rx="24" fill={`url(#${bgId})`} />
+      <g
+        transform="translate(50 50) scale(1.16) translate(-50 -50)"
+        stroke={`url(#${silverId})`}
+        strokeWidth="3.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      >
+        <path d="M 24.4 28.4 C 25.2 29.7 26.4 30.1 28.4 30.1 H 64.2 C 70.9 30.1 75.0 33.8 75.0 40.3" />
+        <path d="M 24.4 28.4 C 24.4 33.4 27.6 35.8 33.6 35.8 H 48.0" />
+        <path d="M 30.6 35.8 C 30.6 40.0 33.7 42.1 39.2 42.1 H 51.4" />
+        <path d="M 36.2 42.1 C 36.4 46.0 39.2 47.9 44.5 47.9 H 56.0" />
+        <path d="M 41.8 47.9 C 42.2 51.6 45.0 53.2 49.6 53.2 H 54.4 C 57.0 53.2 58.3 54.4 59.6 56.6 L 62.6 62.1" />
+        <path d="M 67.3 41.2 C 66.0 38.6 62.1 38.5 61.4 41.6 C 60.7 44.8 64.8 47.6 68.3 51.5 C 72.0 55.6 73.2 60.8 71.5 66.2 C 69.5 72.1 62.4 74.2 57.3 69.1 L 49.9 60.3" />
+      </g>
+    </svg>
+  );
+};
 
 export const DashboardIcon: React.FC<IconProps> = ({
   size = 22,
@@ -415,5 +420,27 @@ export const CheckIcon: React.FC<IconProps> = ({
     aria-hidden="true"
   >
     <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+
+export const VaultIcon: React.FC<IconProps> = ({
+  size = 22,
+  stroke = 'currentColor',
+  strokeWidth = 2,
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={stroke}
+    strokeWidth={strokeWidth}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M12 3l7 3v5c0 5-3.4 8.7-7 10-3.6-1.3-7-5-7-10V6l7-3z" />
+    <rect x="9.5" y="10.5" width="5" height="4.5" rx="1" />
+    <path d="M10.5 10.5V9a1.5 1.5 0 0 1 3 0v1.5" />
   </svg>
 );

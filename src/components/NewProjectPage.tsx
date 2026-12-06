@@ -1,11 +1,14 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppWindow,
   ArrowLeft,
   Check,
+  ExternalLink,
   FileText,
   Globe,
   Layers,
+  Loader2,
+  MapPin,
   Monitor,
   Plus,
   Smartphone,
@@ -27,14 +30,18 @@ import type {
 } from '../types/dashboard';
 import {
   DEFAULT_START_ISO,
+  buildGoogleMapsUrl,
   diffDaysFromStart,
   formatDisplayDate,
   formatInr,
   getInitials,
   inferProjectType,
+  lookupGoogleMapsLocation,
   mapTypeToCategoryAndIcon,
+  parseGoogleMapsUrl,
   parseToIsoDate,
 } from '../utils/projectHelpers';
+import { LocationMap } from './LocationMap';
 import { SkyvanceDatePicker } from './SkyvanceDatePicker';
 import { SkyvanceSelect, type SelectOption } from './SkyvanceSelect';
 import { StatusBadge } from './StatusBadge';
@@ -198,6 +205,25 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
   const [clientEmail, setClientEmail] = useState(
     initialProject?.clientEmail ?? ''
   );
+  const [clientLocation, setClientLocation] = useState(
+    initialProject?.clientLocation ?? ''
+  );
+  const [clientCoordinates, setClientCoordinates] = useState(
+    initialProject?.clientCoordinates ?? ''
+  );
+  const [googleMapsUrl, setGoogleMapsUrl] = useState(
+    initialProject?.googleMapsUrl ?? ''
+  );
+  const [mapsFetchState, setMapsFetchState] = useState<
+    'idle' | 'fetching' | 'resolved' | 'short-link'
+  >('idle');
+  const mapsAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      mapsAbortRef.current?.abort();
+    };
+  }, []);
 
   // 3. Timeline
   const [startIso, setStartIso] = useState(
@@ -311,6 +337,7 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
   const isDeadlineValid = Boolean(deadlineIso) && isDeadlineRangeValid;
   const isBudgetValid = budgetRaw.trim() !== '' && budgetNum > 0;
   const isEmailValid = isValidOptionalEmail(clientEmail);
+  const isMapsUrlValid = isValidOptionalUrl(googleMapsUrl);
   const isRepoValid = isValidOptionalUrl(repoUrl);
   const isLiveValid = isValidOptionalUrl(liveUrl);
 
@@ -321,6 +348,7 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
     isDeadlineValid &&
     isBudgetValid &&
     isEmailValid &&
+    isMapsUrlValid &&
     isRepoValid &&
     isLiveValid;
 
@@ -352,6 +380,8 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
   );
 
   const handleSelectExistingClient = (selectedName: string) => {
+    mapsAbortRef.current?.abort();
+    setMapsFetchState('idle');
     setExistingClientName(selectedName);
     markTouched('client');
     const defaults = CLIENT_CONTACT_DEFAULTS[selectedName];
@@ -359,7 +389,73 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
       setClientContact(defaults.contactPerson);
       setClientPhone(defaults.phone);
       setClientEmail(defaults.email);
+      setClientLocation(defaults.location);
+      setClientCoordinates(defaults.coordinates);
+      setGoogleMapsUrl(defaults.googleMapsUrl);
     }
+  };
+
+  const handleGoogleMapsUrlChange = (rawValue: string) => {
+    const urlInText = /https?:\/\/[^\s]+/i.exec(rawValue.trim())?.[0];
+    const cleanValue = urlInText ?? rawValue;
+    setGoogleMapsUrl(cleanValue);
+    mapsAbortRef.current?.abort();
+
+    const parsed = parseGoogleMapsUrl(rawValue);
+    if (parsed.coordinates) {
+      setClientCoordinates(parsed.coordinates);
+    }
+    if (parsed.locationName) {
+      setClientLocation(parsed.locationName);
+    }
+
+    const trimmed = cleanValue.trim();
+    if (!trimmed) {
+      setMapsFetchState('idle');
+      return;
+    }
+
+    const needsNetworkLookup =
+      parsed.isShortLink ||
+      Boolean(parsed.rawLatLng && !parsed.locationName) ||
+      Boolean(!parsed.rawLatLng && parsed.searchQuery) ||
+      /^https?:\/\//i.test(trimmed);
+
+    if (!needsNetworkLookup) {
+      setMapsFetchState(
+        parsed.coordinates || parsed.locationName ? 'resolved' : 'idle'
+      );
+      return;
+    }
+
+    const controller = new AbortController();
+    mapsAbortRef.current = controller;
+    setMapsFetchState('fetching');
+
+    void lookupGoogleMapsLocation(rawValue, parsed, controller.signal).then(
+      (resolved) => {
+        if (controller.signal.aborted) return;
+        if (resolved?.locationName) {
+          setClientLocation(resolved.locationName);
+        }
+        if (resolved?.coordinates) {
+          setClientCoordinates(resolved.coordinates);
+        }
+        const succeeded = Boolean(
+          resolved?.locationName ||
+            resolved?.coordinates ||
+            parsed.coordinates ||
+            parsed.locationName
+        );
+        if (succeeded) {
+          setMapsFetchState('resolved');
+        } else if (parsed.isShortLink) {
+          setMapsFetchState('short-link');
+        } else {
+          setMapsFetchState('idle');
+        }
+      }
+    );
   };
 
   const handleToggleTech = (tech: string) => {
@@ -468,6 +564,9 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
       clientContact: clientContact.trim() || undefined,
       clientPhone: clientPhone.trim() || undefined,
       clientEmail: clientEmail.trim() || undefined,
+      clientLocation: clientLocation.trim() || undefined,
+      clientCoordinates: clientCoordinates.trim() || undefined,
+      googleMapsUrl: googleMapsUrl.trim() || undefined,
       description:
         description.trim() || `${finalType} engagement for ${resolvedClientName || 'client'}.`,
       techStack: selectedTech.length > 0 ? selectedTech : [category],
@@ -490,6 +589,7 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
       deadline: true,
       budget: true,
       email: true,
+      googleMapsUrl: true,
       repoUrl: true,
       liveUrl: true,
     });
@@ -843,6 +943,152 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
                   </p>
                 )}
               </div>
+            </div>
+
+            {/* Client Location & Google Maps */}
+            <div className="border-t border-[#282828] pt-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MapPin size={16} className="text-[#C0FF00]" />
+                  <span className="text-[13.5px] font-extrabold text-[#FFFFFF]">
+                    Client location & Google Maps
+                  </span>
+                </div>
+
+                {buildGoogleMapsUrl(clientLocation, clientCoordinates, googleMapsUrl) ? (
+                  <a
+                    href={
+                      buildGoogleMapsUrl(
+                        clientLocation,
+                        clientCoordinates,
+                        googleMapsUrl
+                      ) ?? '#'
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#282828] bg-[#1E1E1E] px-4 py-2 text-[12.5px] font-bold text-[#C0FF00] transition hover:border-[#C0FF00]/60 hover:bg-[#282828]"
+                  >
+                    <span>Open Google Maps</span>
+                    <ExternalLink size={13} />
+                  </a>
+                ) : (
+                  <a
+                    href="https://www.google.com/maps"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#282828] bg-[#1E1E1E] px-4 py-2 text-[12.5px] font-bold text-[#C9CDD3] transition hover:border-[#8C9199] hover:text-[#FFFFFF]"
+                  >
+                    <span>Find on Google Maps</span>
+                    <ExternalLink size={13} />
+                  </a>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="md:col-span-2">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="np-google-maps"
+                      className="text-[13px] font-bold text-[#C9CDD3]"
+                    >
+                      Google Maps link
+                    </label>
+                    {mapsFetchState === 'fetching' && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C0FF00]/30 bg-[#C0FF00]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#C0FF00]">
+                        <Loader2 size={12} className="animate-spin" />
+                        Fetching address...
+                      </span>
+                    )}
+                    {mapsFetchState === 'resolved' && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#C0FF00]/30 bg-[#1B220B] px-2.5 py-0.5 text-[11px] font-bold text-[#C0FF00]">
+                        <Check size={12} />
+                        Location fetched
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    id="np-google-maps"
+                    type="text"
+                    value={googleMapsUrl}
+                    onChange={(e) => handleGoogleMapsUrlChange(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleGoogleMapsUrlChange(googleMapsUrl);
+                      }
+                    }}
+                    onBlur={() => markTouched('googleMapsUrl')}
+                    placeholder="Paste any Google Maps link (short maps.app.goo.gl or full google.com/maps)"
+                    className={`${FIELD_CLS} ${
+                      touched.googleMapsUrl && !isMapsUrlValid
+                        ? 'border-[#FF5A52]'
+                        : ''
+                    }`}
+                  />
+                  {touched.googleMapsUrl && !isMapsUrlValid ? (
+                    <p className="mt-1.5 text-[12px] font-semibold text-[#FCA5A5]">
+                      Enter a valid Google Maps link starting with https:// or http://.
+                    </p>
+                  ) : mapsFetchState === 'short-link' ? (
+                    <p className="mt-1.5 text-[12px] font-medium text-[#FDE68A]">
+                      Short maps.app.goo.gl links hide coordinates from the browser — open once and paste the full google.com/maps URL to auto-fill City & Coordinates.
+                    </p>
+                  ) : (
+                    <p className="mt-1.5 text-[12px] font-medium text-[#787878]">
+                      Paste any Google Maps link — City / office location and Coordinates fill automatically.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="np-client-location"
+                    className="mb-1.5 block text-[13px] font-bold text-[#C9CDD3]"
+                  >
+                    City / office location
+                  </label>
+                  <input
+                    id="np-client-location"
+                    type="text"
+                    value={clientLocation}
+                    onChange={(e) => setClientLocation(e.target.value)}
+                    placeholder="Auto-filled or type city / area"
+                    className={FIELD_CLS}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="np-client-coords"
+                    className="mb-1.5 block text-[13px] font-bold text-[#C9CDD3]"
+                  >
+                    Coordinates
+                  </label>
+                  <input
+                    id="np-client-coords"
+                    type="text"
+                    value={clientCoordinates}
+                    onChange={(e) => setClientCoordinates(e.target.value)}
+                    placeholder="e.g. 23.0225° N, 72.5714° E"
+                    className={FIELD_CLS}
+                  />
+                </div>
+              </div>
+
+              {(clientLocation.trim() ||
+                clientCoordinates.trim() ||
+                googleMapsUrl.trim()) && (
+                <div className="mt-4 flex flex-col items-start gap-2 rounded-[20px] border border-[#282828] bg-[#111111] p-4">
+                  <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#8C9199]">
+                    Live Map Card Preview (click card to expand)
+                  </span>
+                  <LocationMap
+                    location={clientLocation.trim() || resolvedClientName || 'Client location'}
+                    coordinates={clientCoordinates.trim() || 'Tap Maps to view exact pin'}
+                    googleMapsUrl={googleMapsUrl.trim() || undefined}
+                  />
+                </div>
+              )}
             </div>
           </SectionCard>
 
@@ -1495,6 +1741,12 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
                 <span className="font-semibold text-[#787878]">Deadline</span>
                 <span className="text-right font-bold text-[#F2F3F5]">
                   {deadlineIso ? formatDisplayDate(deadlineIso) : 'Not set'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <span className="font-semibold text-[#787878]">Location</span>
+                <span className="max-w-[180px] truncate text-right font-bold text-[#F2F3F5]">
+                  {clientLocation.trim() || 'Not set'}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 py-2.5">

@@ -4,6 +4,7 @@ export type NavSection =
   | 'clients'
   | 'tasks'
   | 'invoices'
+  | 'vault'
   | 'reports'
   | 'settings';
 
@@ -68,6 +69,9 @@ export interface ProjectItem {
   clientContact?: string;
   clientPhone?: string;
   clientEmail?: string;
+  clientLocation?: string;
+  clientCoordinates?: string;
+  googleMapsUrl?: string;
   description: string;
   techStack: string[];
   repoUrl?: string;
@@ -114,4 +118,25 @@ export interface NotificationItem {
   subtitle: string;
   time: string;
   unread: boolean;
+}
+
+export type VaultFileType = 'PDF' | 'Image' | 'Document' | 'Spreadsheet' | 'Text';
+
+export interface VaultFolderItem {
+  id: string;
+  name: string;
+  parentPath: string[];
+}
+
+export interface VaultItem {
+  id: string;
+  title: string;
+  folderPath: string[];
+  fileName: string;
+  fileSize: string;
+  fileType: VaultFileType;
+  updatedAt: string;
+  notes?: string;
+  previewUrl?: string;
+  contentText?: string;
 }

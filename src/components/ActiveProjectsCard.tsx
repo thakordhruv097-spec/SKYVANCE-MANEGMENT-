@@ -8,12 +8,14 @@ import {
   SmartphoneIcon,
 } from './Icons';
 import { StatusBadge } from './StatusBadge';
+import { WordsPullUp } from './WordsPullUp';
 
 interface ActiveProjectsCardProps {
   projects: ProjectItem[];
   activeCategory: ProjectCategory;
   onCategoryChange: (cat: ProjectCategory) => void;
   searchQuery: string;
+  onOpenProject?: (id: string) => void;
   onUpdateProjectProgress: (id: string, delta: number) => void;
   onUpdateProjectStatus: (id: string, status: ProjectStatus) => void;
   onDeleteProject: (id: string) => void;
@@ -32,6 +34,7 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
   activeCategory,
   onCategoryChange,
   searchQuery,
+  onOpenProject,
   onUpdateProjectProgress,
   onUpdateProjectStatus,
   onDeleteProject,
@@ -67,7 +70,9 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
   return (
     <div className="cd p-4 xl:p-5" ref={menuContainerRef}>
       <div className="ch2">
-        <div className="h3">Active projects</div>
+        <div className="h3">
+          <WordsPullUp text="Active projects" />
+        </div>
         <div className="tabs" role="tablist" aria-label="Filter projects by category">
           {CATEGORIES.map((category) => (
             <button
@@ -99,17 +104,26 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
             className="pr grid grid-cols-[minmax(0,1fr)_auto_38px] items-center gap-x-3 gap-y-2.5 border-t border-[#282828] py-3.5 md:grid-cols-[minmax(0,2.2fr)_minmax(110px,1.25fr)_auto_96px_38px] xl:gap-x-4"
             key={project.id}
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="tile">{renderProjectIcon(project.iconType)}</span>
+            <button
+              type="button"
+              onClick={() => onOpenProject?.(project.id)}
+              className="group flex min-w-0 items-center gap-3 text-left"
+            >
+              <span className="tile transition group-hover:border-[#C0FF00]/50">
+                {renderProjectIcon(project.iconType)}
+              </span>
               <div className="min-w-0 flex-1">
-                <div className="pn truncate" title={project.name}>
+                <div
+                  className="pn truncate transition group-hover:text-[#C0FF00]"
+                  title={project.name}
+                >
                   {project.name}
                 </div>
                 <div className="pc truncate" title={project.client}>
                   {project.client}
                 </div>
               </div>
-            </div>
+            </button>
 
             <div className="col-span-2 min-w-0 md:col-span-1">
               <div className="pp">
@@ -146,6 +160,18 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
 
               {openMenuId === project.id && (
                 <div className="absolute right-0 top-[42px] z-30 w-44 rounded-[18px] border border-[#282828] bg-[#1A1A1A] p-1.5 shadow-[0_16px_38px_rgba(0,0,0,0.72)]">
+                  {onOpenProject && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenProject(project.id);
+                        setOpenMenuId(null);
+                      }}
+                      className="w-full rounded-[12px] px-3 py-2 text-left text-[13px] font-bold text-[#FFFFFF] hover:bg-[#282828]"
+                    >
+                      Open project details
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

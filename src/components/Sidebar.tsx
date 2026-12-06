@@ -12,6 +12,7 @@ import {
   ReportsIcon,
   SettingsIcon,
   TasksIcon,
+  VaultIcon,
 } from './Icons';
 
 interface SidebarProps {
@@ -34,6 +35,7 @@ const NAV_ITEMS: {
   { id: 'clients', label: 'Clients', Icon: ClientsIcon },
   { id: 'tasks', label: 'Tasks', Icon: TasksIcon },
   { id: 'invoices', label: 'Invoices', Icon: InvoicesIcon },
+  { id: 'vault', label: 'Vault', Icon: VaultIcon },
   { id: 'reports', label: 'Reports', Icon: ReportsIcon },
   { id: 'settings', label: 'Settings', Icon: SettingsIcon },
 ];
@@ -101,8 +103,8 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
         <span
           className={`av ${
             expanded
-              ? 'h-[64px] w-[64px] text-[21px]'
-              : 'h-[40px] w-[40px] text-[14px]'
+              ? 'h-[48px] w-[48px] text-[16px]'
+              : 'h-[38px] w-[38px] text-[13px]'
           }`}
           title={!expanded ? `${USER_PROFILE.name} — ${USER_PROFILE.role}` : undefined}
         >
@@ -111,20 +113,20 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
         <div
           className={`overflow-hidden whitespace-nowrap transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             expanded
-              ? 'mt-1.5 max-h-16 opacity-100 delay-75'
+              ? 'mt-1 max-h-14 opacity-100 delay-75'
               : 'mt-0 max-h-0 opacity-0'
           }`}
         >
-          <div className="text-[16px] font-extrabold text-[#FFFFFF]">
+          <div className="text-[15px] font-extrabold text-[#FFFFFF]">
             {USER_PROFILE.name}
           </div>
-          <div className="text-[12.5px] font-medium text-[#787878]">
+          <div className="text-[12px] font-medium text-[#787878]">
             {USER_PROFILE.role}
           </div>
         </div>
       </div>
 
-      <nav className="flex flex-col gap-1" aria-label="Primary navigation">
+      <nav className="flex flex-col gap-0.5" aria-label="Primary navigation">
         {NAV_ITEMS.map(({ id, label, Icon }) => {
           const isActive = activeSection === id;
           return (
@@ -136,8 +138,8 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
               aria-label={label}
               className={`nv ${isActive ? 'on' : ''} ${
                 expanded
-                  ? 'w-full justify-start gap-3 px-4'
-                  : 'mx-auto w-[44px] justify-center gap-0 px-0'
+                  ? 'w-full justify-start gap-3 px-3.5'
+                  : 'mx-auto w-[40px] justify-center gap-0 px-0'
               }`}
               aria-current={isActive ? 'page' : undefined}
             >
@@ -160,10 +162,10 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
 
       <div className="sl">
         <div
-          className={`overflow-hidden transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             expanded
-              ? 'max-h-32 pb-2.5 opacity-100 delay-75'
-              : 'max-h-0 pb-0 opacity-0'
+              ? 'max-h-28 overflow-visible pb-1.5 opacity-100 delay-75'
+              : 'max-h-0 overflow-hidden pb-0 opacity-0'
           }`}
         >
           <div className="flex items-center">
@@ -196,7 +198,7 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
                 >
                   <span>{badge.initials}</span>
                   <span
-                    className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-[#141414]"
+                    className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-[#141414]"
                     style={{ background: badge.dotColor }}
                     aria-hidden="true"
                   />
@@ -241,8 +243,8 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
           aria-label="Logout"
           className={`nv ${
             expanded
-              ? 'w-full justify-start gap-3 px-4'
-              : 'mx-auto w-[44px] justify-center gap-0 px-0'
+              ? 'w-full justify-start gap-3 px-3.5'
+              : 'mx-auto w-[40px] justify-center gap-0 px-0'
           }`}
         >
           <span className="flex shrink-0 items-center justify-center">
@@ -336,7 +338,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         }}
       >
         <div
-          className={`sd absolute bottom-3 left-3 top-3 overflow-x-hidden overflow-y-auto xl:bottom-4 xl:left-4 xl:top-4 ${
+          className={`sd absolute bottom-2.5 left-3 top-2.5 overflow-x-hidden overflow-y-auto xl:bottom-3 xl:left-4 xl:top-3 ${
             expanded ? 'sd-expanded w-[240px]' : 'w-[72px]'
           }`}
         >

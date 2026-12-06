@@ -139,3 +139,334 @@ export function getInitials(name: string): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
+
+function formatLatLngPair(lat: number, lng: number): string {
+  const latDir = lat >= 0 ? 'N' : 'S';
+  const lngDir = lng >= 0 ? 'E' : 'W';
+  return `${Math.abs(lat).toFixed(4)}° ${latDir}, ${Math.abs(lng).toFixed(4)}° ${lngDir}`;
+}
+
+export interface ParsedGoogleMapsUrl {
+  coordinates: string | null;
+  locationName: string | null;
+  rawLatLng: { lat: number; lng: number } | null;
+  searchQuery: string | null;
+  isShortLink: boolean;
+}
+
+function cleanMapsLabel(raw: string): string {
+  const withSpaces = raw.replace(/\+/g, ' ');
+  try {
+    return decodeURIComponent(withSpaces).replace(/\s+/g, ' ').trim();
+  } catch {
+    return withSpaces.replace(/\s+/g, ' ').trim();
+  }
+}
+
+function isPlainCoordString(text: string): boolean {
+  return /^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(text.trim());
+}
+
+/**
+ * Extracts coordinates and place/query string directly from a Google Maps URL or pasted share text.
+ */
+export function parseGoogleMapsUrl(input: string): ParsedGoogleMapsUrl {
+  const raw = input.trim();
+  if (!raw) {
+    return {
+      coordinates: null,
+      locationName: null,
+      rawLatLng: null,
+      searchQuery: null,
+      isShortLink: false,
+    };
+  }
+
+  // Support share text containing a URL anywhere inside (e.g. mobile Share copy)
+  const embeddedUrlMatch = /https?:\/\/[^\s]+/i.exec(raw);
+  const trimmed = embeddedUrlMatch ? embeddedUrlMatch[0] : raw;
+  const decodedUrl = (() => {
+    try {
+      return decodeURIComponent(trimmed);
+    } catch {
+      return trimmed;
+    }
+  })();
+
+  const isShortLink =
+    /(?:^https?:\/\/)?(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co)\//i.test(trimmed);
+
+  let rawLatLng: { lat: number; lng: number } | null = null;
+  let coordinates: string | null = null;
+
+  const coordPatterns = [
+    /@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|ll|center|sll|destination|query)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /^(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)$/,
+  ];
+
+  for (const source of [decodedUrl, trimmed]) {
+    for (const regex of coordPatterns) {
+      const match = regex.exec(source);
+      if (match) {
+        const lat = Number(match[1]);
+        const lng = Number(match[2]);
+        if (
+          Number.isFinite(lat) &&
+          Number.isFinite(lng) &&
+          lat >= -90 &&
+          lat <= 90 &&
+          lng >= -180 &&
+          lng <= 180
+        ) {
+          rawLatLng = { lat, lng };
+          coordinates = formatLatLngPair(lat, lng);
+          break;
+        }
+      }
+    }
+    if (coordinates) break;
+  }
+
+  let locationName: string | null = null;
+  let searchQuery: string | null = null;
+
+  const placeMatch = /\/maps\/place\/([^/@?#]+)/i.exec(trimmed);
+  if (placeMatch?.[1]) {
+    const decoded = cleanMapsLabel(placeMatch[1]);
+    if (decoded && !isPlainCoordString(decoded)) {
+      locationName = decoded;
+      searchQuery = decoded;
+    }
+  }
+
+  if (!locationName) {
+    const queryMatch = /[?&](?:q|query|destination)=([^&#]+)/i.exec(trimmed);
+    if (queryMatch?.[1]) {
+      const decoded = cleanMapsLabel(queryMatch[1]);
+      if (decoded && !isPlainCoordString(decoded)) {
+        locationName = decoded;
+        searchQuery = decoded;
+      }
+    }
+  }
+
+  return {
+    coordinates,
+    locationName,
+    rawLatLng,
+    searchQuery,
+    isShortLink,
+  };
+}
+
+export function extractCoordsFromGoogleMapsUrl(url: string): string | null {
+  return parseGoogleMapsUrl(url).coordinates;
+}
+
+function formatNominatimAddress(data: {
+  name?: string;
+  display_name?: string;
+  address?: Record<string, string | undefined>;
+}): string | null {
+  const addr = data.address;
+  if (addr) {
+    const rawParts = [
+      addr.neighbourhood || addr.suburb || addr.industrial || addr.commercial || addr.road,
+      addr.city || addr.town || addr.village || addr.state_district || addr.county,
+      addr.state,
+    ];
+    const unique: string[] = [];
+    const seen = new Set<string>();
+    for (const part of rawParts) {
+      const clean = part?.trim();
+      if (clean && !seen.has(clean.toLowerCase())) {
+        seen.add(clean.toLowerCase());
+        unique.push(clean);
+      }
+    }
+    if (unique.length > 0) {
+      return unique.slice(0, 3).join(', ');
+    }
+  }
+
+  if (data.display_name) {
+    const short = data.display_name
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 2)
+      .join(', ');
+    if (short) return short;
+  }
+
+  return data.name?.trim() || null;
+}
+
+async function resolveViaDevServer(
+  rawUrl: string,
+  signal?: AbortSignal
+): Promise<{
+  resolvedUrl?: string | null;
+  locationName?: string | null;
+  coordinates?: string | null;
+} | null> {
+  if (!/^https?:\/\//i.test(rawUrl.trim())) return null;
+  try {
+    const res = await fetch(
+      `/api/resolve-maps?url=${encodeURIComponent(rawUrl.trim())}`,
+      { signal }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      resolvedUrl?: string | null;
+      locationName?: string | null;
+      coordinates?: string | null;
+    };
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+async function reverseGeocodeFallback(
+  lat: number,
+  lng: number,
+  signal?: AbortSignal
+): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+        String(lat)
+      )}&lon=${encodeURIComponent(String(lng))}&zoom=14&accept-language=en`,
+      { signal }
+    );
+    if (res.ok) {
+      const json = (await res.json()) as {
+        name?: string;
+        display_name?: string;
+        address?: Record<string, string | undefined>;
+      };
+      const formatted = formatNominatimAddress(json);
+      if (formatted) return formatted;
+    }
+  } catch {
+    // Fall through to secondary CORS geocoder
+  }
+
+  try {
+    const res = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
+        String(lat)
+      )}&longitude=${encodeURIComponent(String(lng))}&localityLanguage=en`,
+      { signal }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      locality?: string;
+      city?: string;
+      principalSubdivision?: string;
+    };
+    const parts = [data.locality, data.city, data.principalSubdivision];
+    const unique: string[] = [];
+    const seen = new Set<string>();
+    for (const p of parts) {
+      const clean = p?.trim();
+      if (clean && !seen.has(clean.toLowerCase())) {
+        seen.add(clean.toLowerCase());
+        unique.push(clean);
+      }
+    }
+    return unique.length > 0 ? unique.slice(0, 3).join(', ') : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves human-readable address & coordinates from full or short Google Maps links.
+ */
+export async function lookupGoogleMapsLocation(
+  rawInput: string,
+  parsed: ParsedGoogleMapsUrl,
+  signal?: AbortSignal
+): Promise<{
+  locationName?: string;
+  coordinates?: string;
+  resolvedUrl?: string;
+} | null> {
+  const embeddedUrl = /https?:\/\/[^\s]+/i.exec(rawInput.trim())?.[0] ?? rawInput.trim();
+
+  // 1. Try local Vite /api/resolve-maps resolver first (handles maps.app.goo.gl redirects & HTML tags)
+  if (/^https?:\/\//i.test(embeddedUrl)) {
+    const serverRes = await resolveViaDevServer(embeddedUrl, signal);
+    if (serverRes && (serverRes.locationName || serverRes.coordinates)) {
+      return {
+        locationName: serverRes.locationName ?? undefined,
+        coordinates: serverRes.coordinates ?? undefined,
+        resolvedUrl: serverRes.resolvedUrl ?? undefined,
+      };
+    }
+  }
+
+  if (parsed.isShortLink) return null;
+
+  try {
+    if (parsed.rawLatLng && !parsed.locationName) {
+      const locationName = await reverseGeocodeFallback(
+        parsed.rawLatLng.lat,
+        parsed.rawLatLng.lng,
+        signal
+      );
+      return locationName ? { locationName } : null;
+    }
+
+    if (!parsed.rawLatLng && parsed.searchQuery) {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=en&q=${encodeURIComponent(
+          parsed.searchQuery
+        )}`,
+        { signal }
+      );
+      if (!res.ok) return null;
+      const list = (await res.json()) as Array<{
+        lat?: string;
+        lon?: string;
+        name?: string;
+        display_name?: string;
+        address?: Record<string, string | undefined>;
+      }>;
+      const top = list[0];
+      if (!top) return null;
+      const lat = Number(top.lat);
+      const lng = Number(top.lon);
+      const coordinates =
+        Number.isFinite(lat) && Number.isFinite(lng)
+          ? formatLatLngPair(lat, lng)
+          : undefined;
+      const locationName = formatNominatimAddress(top) ?? undefined;
+      return coordinates || locationName ? { coordinates, locationName } : null;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+export function buildGoogleMapsUrl(
+  location?: string,
+  coordinates?: string,
+  rawUrl?: string
+): string | null {
+  const cleanUrl = rawUrl?.trim();
+  if (cleanUrl && /^https?:\/\//i.test(cleanUrl)) {
+    return cleanUrl;
+  }
+
+  const query = location?.trim() || coordinates?.trim();
+  if (!query) return null;
+
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}

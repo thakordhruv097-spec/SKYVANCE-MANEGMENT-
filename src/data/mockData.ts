@@ -6,6 +6,8 @@ import type {
   ProjectTeamMember,
   RevenueMonth,
   TaskItem,
+  VaultFolderItem,
+  VaultItem,
 } from '../types/dashboard';
 
 export const AGENCY_TEAM_MEMBERS: ProjectTeamMember[] = [
@@ -17,27 +19,46 @@ export const AGENCY_TEAM_MEMBERS: ProjectTeamMember[] = [
 
 export const CLIENT_CONTACT_DEFAULTS: Record<
   string,
-  { contactPerson: string; phone: string; email: string }
+  {
+    contactPerson: string;
+    phone: string;
+    email: string;
+    location: string;
+    coordinates: string;
+    googleMapsUrl: string;
+  }
 > = {
   'Saheb Paper Pvt. Ltd.': {
     contactPerson: 'Rudra Patel',
     phone: '+91 98250 41280',
     email: 'rudra@sahebpaper.in',
+    location: 'Vapi GIDC, Gujarat',
+    coordinates: '20.3893° N, 72.9106° E',
+    googleMapsUrl: 'https://www.google.com/maps?q=20.3893,72.9106',
   },
   'Spice Route (sample)': {
     contactPerson: 'Karan Mehta',
     phone: '+91 98791 22410',
     email: 'karan@spiceroute.in',
+    location: 'SG Highway, Ahmedabad',
+    coordinates: '23.0225° N, 72.5714° E',
+    googleMapsUrl: 'https://www.google.com/maps?q=23.0225,72.5714',
   },
   'CarePlus Clinic (sample)': {
     contactPerson: 'Dr. Nidhi Shah',
     phone: '+91 99090 77812',
     email: 'nidhi@careplusclinic.in',
+    location: 'Alkapuri, Vadodara',
+    coordinates: '22.3072° N, 73.1812° E',
+    googleMapsUrl: 'https://www.google.com/maps?q=22.3072,73.1812',
   },
   'Shree Jewellers (sample)': {
     contactPerson: 'Pranav Soni',
     phone: '+91 98242 55190',
     email: 'pranav@shreejewellers.in',
+    location: 'Yagnik Road, Rajkot',
+    coordinates: '22.3039° N, 70.8022° E',
+    googleMapsUrl: 'https://www.google.com/maps?q=22.3039,70.8022',
   },
 };
 
@@ -99,6 +120,9 @@ export const INITIAL_PROJECTS: ProjectItem[] = [
     clientContact: 'Rudra Patel',
     clientPhone: '+91 98250 41280',
     clientEmail: 'rudra@sahebpaper.in',
+    clientLocation: 'Vapi GIDC, Gujarat',
+    clientCoordinates: '20.3893° N, 72.9106° E',
+    googleMapsUrl: 'https://www.google.com/maps?q=20.3893,72.9106',
     description:
       'Production-grade paper mill ERP covering rewinder conversion, finished stock dispatch, QR label studio, and Android OTA sync.',
     techStack: ['React', 'TypeScript', 'Supabase', 'Capacitor'],
@@ -125,6 +149,9 @@ export const INITIAL_PROJECTS: ProjectItem[] = [
     priority: 'High',
     budget: 68000,
     collected: 34000,
+    clientLocation: 'SG Highway, Ahmedabad',
+    clientCoordinates: '23.0225° N, 72.5714° E',
+    googleMapsUrl: 'https://www.google.com/maps?q=23.0225,72.5714',
     description:
       'QR table-side menu ordering web app with live kitchen display queue, table splitting, and UPI checkout flow.',
     techStack: ['React', 'Tailwind CSS', 'Node.js', 'PostgreSQL'],
@@ -146,6 +173,9 @@ export const INITIAL_PROJECTS: ProjectItem[] = [
     priority: 'Medium',
     budget: 84000,
     collected: 42000,
+    clientLocation: 'Alkapuri, Vadodara',
+    clientCoordinates: '22.3072° N, 73.1812° E',
+    googleMapsUrl: 'https://www.google.com/maps?q=22.3072,73.1812',
     description:
       'Patient booking mobile app with doctor slot scheduling, WhatsApp reminders, and digital prescription archive.',
     techStack: ['React Native', 'TypeScript', 'Firebase'],
@@ -167,6 +197,9 @@ export const INITIAL_PROJECTS: ProjectItem[] = [
     priority: 'Medium',
     budget: 45000,
     collected: 45000,
+    clientLocation: 'Vesu, Surat',
+    clientCoordinates: '21.1702° N, 72.8311° E',
+    googleMapsUrl: 'https://www.google.com/maps?q=21.1702,72.8311',
     description:
       'High-conversion obsidian & silver agency showcase featuring interactive case studies, pricing estimator, and lead capture.',
     techStack: ['Vite', 'React', 'GSAP', 'Tailwind CSS'],
@@ -188,6 +221,9 @@ export const INITIAL_PROJECTS: ProjectItem[] = [
     priority: 'High',
     budget: 56000,
     collected: 16000,
+    clientLocation: 'Yagnik Road, Rajkot',
+    clientCoordinates: '22.3039° N, 70.8022° E',
+    googleMapsUrl: 'https://www.google.com/maps?q=22.3039,70.8022',
     description:
       'Luxury storefront with daily live gold/silver rate ticker, bridal catalogue filters, and store appointment booking.',
     techStack: ['Next.js', 'Tailwind CSS', 'Stripe'],
@@ -308,5 +344,81 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     subtitle: 'Milestone payment settled on schedule',
     time: 'Yesterday',
     unread: false,
+  },
+];
+
+export const INITIAL_VAULT_FOLDERS: VaultFolderItem[] = [
+  { id: 'fld-saheb', name: 'Saheb Paper Pvt. Ltd.', parentPath: [] },
+  {
+    id: 'fld-saheb-inv',
+    name: 'Invoices',
+    parentPath: ['Saheb Paper Pvt. Ltd.'],
+  },
+  { id: 'fld-careplus', name: 'CarePlus Clinic (sample)', parentPath: [] },
+  { id: 'fld-spice', name: 'Spice Route (sample)', parentPath: [] },
+  { id: 'fld-shree', name: 'Shree Jewellers (sample)', parentPath: [] },
+  { id: 'fld-skyvance', name: 'Skyvance (own)', parentPath: [] },
+];
+
+export const INITIAL_VAULT_ITEMS: VaultItem[] = [
+  {
+    id: 'doc-1',
+    title: 'ERP Architecture & Module Spec',
+    folderPath: ['Saheb Paper Pvt. Ltd.'],
+    fileName: 'SahebPaper_ERP_Spec_v2.pdf',
+    fileSize: '1.2 MB',
+    fileType: 'PDF',
+    updatedAt: '05 Dec 2026',
+    notes: 'Rewinder, reel tracking, and dispatch workflow documentation.',
+  },
+  {
+    id: 'doc-2',
+    title: 'Milestone Settlement Invoice SV-018',
+    folderPath: ['Saheb Paper Pvt. Ltd.', 'Invoices'],
+    fileName: 'Invoice_SV018_SahebPaper.pdf',
+    fileSize: '420 KB',
+    fileType: 'PDF',
+    updatedAt: '04 Dec 2026',
+    notes: 'GST final billing document for Phase 2 completion.',
+  },
+  {
+    id: 'doc-3',
+    title: 'Signed NDA & Master Service Agreement',
+    folderPath: ['CarePlus Clinic (sample)'],
+    fileName: 'CarePlus_NDA_MSA_Signed.pdf',
+    fileSize: '1.4 MB',
+    fileType: 'PDF',
+    updatedAt: '02 Dec 2026',
+    notes: 'Executed confidentiality and delivery scope contract.',
+  },
+  {
+    id: 'doc-4',
+    title: 'Kitchen Display Live Queue Sign-Off',
+    folderPath: ['Spice Route (sample)'],
+    fileName: 'SpiceRoute_KOT_SignOff.png',
+    fileSize: '1.8 MB',
+    fileType: 'Image',
+    updatedAt: '01 Dec 2026',
+    notes: 'Approved tablet queue layout capture for KOT workflow.',
+  },
+  {
+    id: 'doc-5',
+    title: 'Jewellery Store Sitemap & Content Brief',
+    folderPath: ['Shree Jewellers (sample)'],
+    fileName: 'ShreeJewellers_Sitemap_v1.docx',
+    fileSize: '640 KB',
+    fileType: 'Document',
+    updatedAt: '26 Nov 2026',
+    notes: 'Catalog navigation hierarchy and product photography brief.',
+  },
+  {
+    id: 'doc-6',
+    title: 'Skyvance Agency Brand & UI Spec',
+    folderPath: ['Skyvance (own)'],
+    fileName: 'Skyvance_Brand_Spec_v2.pdf',
+    fileSize: '2.1 MB',
+    fileType: 'PDF',
+    updatedAt: '20 Nov 2026',
+    notes: 'Visual language, surface tokens, and motion reference guide.',
   },
 ];

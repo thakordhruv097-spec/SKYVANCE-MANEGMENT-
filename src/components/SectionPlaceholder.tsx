@@ -2,12 +2,12 @@ import React from 'react';
 import type { NavSection } from '../types/dashboard';
 
 interface SectionPlaceholderProps {
-  section: Exclude<NavSection, 'dashboard' | 'projects'>;
+  section: Exclude<NavSection, 'dashboard' | 'projects' | 'vault'>;
   onBackToDashboard: () => void;
 }
 
 const SECTION_META: Record<
-  Exclude<NavSection, 'dashboard' | 'projects'>,
+  Exclude<NavSection, 'dashboard' | 'projects' | 'vault'>,
   { title: string; subtitle: string; badge: string }
 > = {
   clients: {

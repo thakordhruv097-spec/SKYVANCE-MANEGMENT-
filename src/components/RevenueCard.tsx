@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { RevenueMonth } from '../types/dashboard';
+import { WordsPullUp } from './WordsPullUp';
 
 interface RevenueCardProps {
   history: RevenueMonth[];
@@ -19,14 +20,16 @@ export const RevenueCard: React.FC<RevenueCardProps> = ({
   return (
     <div className="cd p-4 xl:p-5">
       <div className="ch2">
-        <div className="h3">Revenue</div>
+        <div className="h3">
+          <WordsPullUp text="Revenue" />
+        </div>
         <span className="pc">Last 6 months</span>
       </div>
       <div
         className="kv flex flex-wrap items-baseline gap-x-2"
         style={{ fontSize: 'clamp(1.375rem, 1.6vw, 1.625rem)' }}
       >
-        <span>{currentMonthFormatted}</span>
+        <WordsPullUp text={currentMonthFormatted} />
         <span className="pc">this month</span>
       </div>
 
