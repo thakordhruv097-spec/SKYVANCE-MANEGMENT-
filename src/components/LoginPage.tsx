@@ -3,6 +3,7 @@ import { ArrowRight, Check, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { motion } from 'motion/react';
 import { USER_PROFILE } from '../data/mockData';
 import { LogoMarkIcon } from './Icons';
+import { WordsPullUpMultiStyle } from './WordsPullUp';
 
 interface LoginPageProps {
   onLoginSuccess: (options: { email: string; remember: boolean }) => void;
@@ -80,7 +81,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         </div>
 
         <h1 className="text-[21px] font-extrabold leading-tight tracking-tight text-[#FFFFFF]">
-          Welcome, <span className="text-[#C0FF00]">{USER_PROFILE.firstName}</span>
+          <WordsPullUpMultiStyle
+            segments={[
+              { text: 'Welcome,' },
+              { text: USER_PROFILE.firstName, className: 'text-[#C0FF00]' },
+            ]}
+          />
         </h1>
 
         <form onSubmit={handleSubmit} noValidate className="mt-4 flex flex-col gap-3.5">

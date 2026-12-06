@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import { LayoutGrid, List, SlidersHorizontal } from 'lucide-react';
 import type {
   ProjectCategory,
@@ -18,6 +19,7 @@ import {
 } from './Icons';
 import { SkyvanceSelect, type SelectOption } from './SkyvanceSelect';
 import { StatusBadge } from './StatusBadge';
+import { WordsPullUp } from './WordsPullUp';
 
 interface ProjectsViewProps {
   projects: ProjectItem[];
@@ -167,40 +169,61 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
         aria-label="Projects portfolio metrics"
       >
-        <div className="kc dk p-4 xl:p-5">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.0, ease: [0.16, 1, 0.3, 1] }}
+          className="kc dk p-4 xl:p-5"
+        >
           <div className="kh">
             <span className="truncate">Total projects</span>
             <span className="ki">
               <ProjectsIcon size={18} stroke="#FFFFFF" />
             </span>
           </div>
-          <div className="kv">{stats.total}</div>
+          <div className="kv">
+            <WordsPullUp text={String(stats.total)} />
+          </div>
           <div className="kn truncate">
             {stats.web} Web · {stats.app} App · {stats.erp} ERP
           </div>
-        </div>
+        </motion.div>
 
-        <div className="kc p-4 xl:p-5">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+          className="kc p-4 xl:p-5"
+        >
           <div className="kh">
             <span className="truncate">Avg. completion</span>
             <span className="ki">
               <TasksIcon size={18} stroke="#C9CDD3" />
             </span>
           </div>
-          <div className="kv">{stats.avgProgress}%</div>
+          <div className="kv">
+            <WordsPullUp text={`${stats.avgProgress}%`} />
+          </div>
           <div className="kn truncate">
             {stats.doneMilestones} of {stats.totalMilestones} milestones done
           </div>
-        </div>
+        </motion.div>
 
-        <div className="kc p-4 xl:p-5">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+          className="kc p-4 xl:p-5"
+        >
           <div className="kh">
             <span className="truncate">Portfolio value</span>
             <span className="ki">
               <InvoicesIcon size={18} stroke="#C9CDD3" />
             </span>
           </div>
-          <div className="kv">{formatInr(stats.totalBudget)}</div>
+          <div className="kv">
+            <WordsPullUp text={formatInr(stats.totalBudget)} />
+          </div>
           <div className="kn flex flex-wrap items-center gap-1.5">
             <span className="ch">
               <ArrowUpIcon size={12} stroke="#C0FF00" />
@@ -208,24 +231,36 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             </span>
             <span>{formatInr(stats.totalCollected)} collected</span>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="kc p-4 xl:p-5">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          className="kc p-4 xl:p-5"
+        >
           <div className="kh">
             <span className="truncate">Needs attention</span>
             <span className="ki">
               <SlidersHorizontal size={17} color="#C9CDD3" />
             </span>
           </div>
-          <div className="kv">{stats.attention}</div>
+          <div className="kv">
+            <WordsPullUp text={String(stats.attention)} />
+          </div>
           <div className="kn truncate">
             {stats.delayed} delayed · {stats.inReview} in review
           </div>
-        </div>
+        </motion.div>
       </section>
 
       {/* Filters & View Toolbar */}
-      <div className="cd flex flex-wrap items-center justify-between gap-3 p-4 xl:p-5">
+      <motion.div
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.44, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
+        className="cd flex flex-wrap items-center justify-between gap-3 p-4 xl:p-5"
+      >
         <div className="tabs" role="tablist" aria-label="Project categories">
           {CATEGORIES.map((cat) => (
             <button
@@ -295,11 +330,16 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             </button>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Empty State */}
       {filteredProjects.length === 0 ? (
-        <div className="cd flex flex-col items-center justify-center gap-3 py-14 text-center">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          className="cd flex flex-col items-center justify-center gap-3 py-14 text-center"
+        >
           <p className="text-[16px] font-extrabold text-[#FFFFFF]">
             No projects match your current filters
           </p>
@@ -327,15 +367,22 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
               New project
             </button>
           </div>
-        </div>
+        </motion.div>
       ) : viewMode === 'grid' ? (
         /* Grid Mode */
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
-          {filteredProjects.map((project) => {
+          {filteredProjects.map((project, idx) => {
             const doneMilestones = project.milestones.filter((m) => m.done).length;
             return (
-              <article
+              <motion.article
                 key={project.id}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.44,
+                  delay: 0.14 + Math.min(idx, 8) * 0.05,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
                 className="cd flex flex-col gap-4 p-4 transition hover:border-[#3A3D42] xl:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
@@ -399,7 +446,19 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                     </span>
                   </div>
                   <div className="bar">
-                    <i style={{ width: `${project.progress}%` }} />
+                    <motion.i
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{
+                        duration: 0.68,
+                        delay: 0.22 + Math.min(idx, 8) * 0.05,
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                      style={{
+                        width: `${project.progress}%`,
+                        transformOrigin: 'left center',
+                      }}
+                    />
                   </div>
                 </div>
 
@@ -423,13 +482,18 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                     Manage
                   </button>
                 </div>
-              </article>
+              </motion.article>
             );
           })}
         </div>
       ) : (
         /* List Mode */
-        <div className="cd p-4 xl:p-5">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.42, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
+          className="cd p-4 xl:p-5"
+        >
           <div className="hidden pb-2 text-[11.5px] font-bold uppercase tracking-wider text-[#787878] lg:grid lg:grid-cols-[minmax(0,1.8fr)_64px_96px_92px_minmax(100px,1fr)_78px_106px_80px] lg:gap-3">
             <span>Project</span>
             <span>Type</span>
@@ -441,11 +505,18 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             <span className="text-right">Action</span>
           </div>
 
-          {filteredProjects.map((project) => {
+          {filteredProjects.map((project, idx) => {
             const doneMilestones = project.milestones.filter((m) => m.done).length;
             return (
-              <div
+              <motion.div
                 key={project.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.38,
+                  delay: 0.16 + Math.min(idx, 10) * 0.04,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-[#282828] py-3.5 lg:grid-cols-[minmax(0,1.8fr)_64px_96px_92px_minmax(100px,1fr)_78px_106px_80px]"
               >
                 <button
@@ -487,7 +558,19 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="bar flex-1">
-                      <i style={{ width: `${project.progress}%` }} />
+                      <motion.i
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: 1 }}
+                        transition={{
+                          duration: 0.65,
+                          delay: 0.2 + Math.min(idx, 10) * 0.04,
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
+                        style={{
+                          width: `${project.progress}%`,
+                          transformOrigin: 'left center',
+                        }}
+                      />
                     </div>
                     <span className="hidden text-[12px] font-bold text-[#C9CDD3] tabular-nums lg:inline">
                       {project.progress}%
@@ -513,10 +596,10 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                     Manage
                   </button>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
       )}
     </div>
   );

@@ -577,6 +577,7 @@ export function App() {
           />
         ) : (
           <SectionPlaceholder
+            key={activeSection}
             section={activeSection}
             onBackToDashboard={() => setActiveSection('dashboard')}
           />

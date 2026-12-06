@@ -29,6 +29,7 @@ import type {
 import { formatDisplayDate } from '../utils/projectHelpers';
 import { GlassFolder, type FolderArtTone } from './GlassFolder';
 import { SkyvanceSelect, type SelectOption } from './SkyvanceSelect';
+import { WordsPullUp } from './WordsPullUp';
 
 interface VaultViewProps {
   items: VaultItem[];
@@ -789,7 +790,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
           ) : (
             <div className="flex items-center gap-2.5">
               <h2 className="text-[20px] font-extrabold text-[#FFFFFF] sm:text-[22px]">
-                Vault
+                <WordsPullUp text="Vault" />
               </h2>
               <span className="rounded-full border border-[#282828] bg-[#161616] px-2.5 py-0.5 text-[12px] font-bold text-[#8C9199]">
                 {hasSearch
@@ -1078,12 +1079,19 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
               {viewMode === 'grid' ? (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
-                  {visibleDocs.map((doc) => {
+                  {visibleDocs.map((doc, idx) => {
                     const isConfirmDelete = confirmDeleteId === doc.id;
                     const isSelected = selectedVisibleSet.has(doc.id);
                     return (
-                      <article
+                      <motion.article
                         key={doc.id}
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.36,
+                          delay: Math.min(idx, 8) * 0.04,
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
                         className={`cd flex flex-col gap-3 p-4 transition ${
                           isSelected
                             ? 'border-[#C0FF00]/70 bg-[#151811]'
@@ -1208,7 +1216,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                             </button>
                           </div>
                         </div>
-                      </article>
+                      </motion.article>
                     );
                   })}
                 </div>
@@ -1223,12 +1231,19 @@ export const VaultView: React.FC<VaultViewProps> = ({
                     <span>Updated</span>
                     <span className="text-right">Actions</span>
                   </div>
-                  {visibleDocs.map((doc) => {
+                  {visibleDocs.map((doc, idx) => {
                     const isConfirmDelete = confirmDeleteId === doc.id;
                     const isSelected = selectedVisibleSet.has(doc.id);
                     return (
-                      <div
+                      <motion.div
                         key={doc.id}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.32,
+                          delay: Math.min(idx, 10) * 0.035,
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
                         className={`grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-t border-[#282828] py-3.5 lg:grid-cols-[28px_minmax(0,2fr)_165px_85px_100px_250px] ${
                           isSelected ? 'bg-[#C0FF00]/[0.04]' : ''
                         }`}
@@ -1326,7 +1341,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                             <Trash2 size={13} />
                           </button>
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })}
                 </div>

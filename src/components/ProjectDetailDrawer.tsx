@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import { ExternalLink, MapPin, Trash2, X } from 'lucide-react';
 import { buildGoogleMapsUrl } from '../utils/projectHelpers';
 import { LocationMap } from './LocationMap';
@@ -163,11 +164,17 @@ export const ProjectDetailDrawer: React.FC<ProjectDetailDrawerProps> = ({
   };
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2 }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-6"
       onClick={onClose}
     >
-      <section
+      <motion.section
+        initial={{ opacity: 0, scale: 0.97, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
         role="dialog"
         aria-modal="true"
         aria-label={`Manage ${project.name}`}
@@ -640,7 +647,7 @@ export const ProjectDetailDrawer: React.FC<ProjectDetailDrawerProps> = ({
             </button>
           </div>
         </div>
-      </section>
-    </div>
+      </motion.section>
+    </motion.div>
   );
 };

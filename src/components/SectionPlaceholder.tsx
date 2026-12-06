@@ -1,5 +1,7 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import type { NavSection } from '../types/dashboard';
+import { WordsPullUp } from './WordsPullUp';
 
 interface SectionPlaceholderProps {
   section: Exclude<NavSection, 'dashboard' | 'projects' | 'vault'>;
@@ -49,13 +51,18 @@ export const SectionPlaceholder: React.FC<SectionPlaceholderProps> = ({
   const meta = SECTION_META[section];
 
   return (
-    <div className="cd flex flex-col items-start gap-4 p-5 xl:p-6">
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.44, ease: [0.16, 1, 0.3, 1] }}
+      className="cd flex flex-col items-start gap-4 p-5 xl:p-6"
+    >
       <span className="sc border border-[#8C9199]/35 bg-[#282828] text-[#C9CDD3]">
         {meta.badge}
       </span>
       <div className="min-w-0">
         <h2 className="text-[22px] font-extrabold text-[#FFFFFF] xl:text-[24px]">
-          {meta.title}
+          <WordsPullUp text={meta.title} />
         </h2>
         <p className="mt-1.5 max-w-[580px] text-[14px] font-medium text-[#787878] xl:text-[14.5px]">
           {meta.subtitle}
@@ -68,6 +75,6 @@ export const SectionPlaceholder: React.FC<SectionPlaceholderProps> = ({
       >
         Back to Dashboard
       </button>
-    </div>
+    </motion.div>
   );
 };

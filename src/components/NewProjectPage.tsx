@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   AppWindow,
   ArrowLeft,
@@ -45,6 +46,7 @@ import { LocationMap } from './LocationMap';
 import { SkyvanceDatePicker } from './SkyvanceDatePicker';
 import { SkyvanceSelect, type SelectOption } from './SkyvanceSelect';
 import { StatusBadge } from './StatusBadge';
+import { WordsPullUp } from './WordsPullUp';
 
 export interface NewProjectPageProps {
   mode: 'create' | 'edit';
@@ -116,7 +118,16 @@ const SectionCard: React.FC<SectionCardProps> = ({
   subtitle,
   children,
 }) => (
-  <section className="cd flex flex-col gap-5 p-5 xl:p-6">
+  <motion.section
+    initial={{ opacity: 0, y: 16 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{
+      duration: 0.42,
+      delay: Math.min(step - 1, 5) * 0.045,
+      ease: [0.16, 1, 0.3, 1],
+    }}
+    className="cd flex flex-col gap-5 p-5 xl:p-6"
+  >
     <div className="flex items-start gap-3.5 border-b border-[#282828] pb-4">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#8C9199]/35 bg-[#222222] text-[13px] font-extrabold text-[#FFFFFF]">
         {step}
@@ -131,7 +142,7 @@ const SectionCard: React.FC<SectionCardProps> = ({
       </div>
     </div>
     {children}
-  </section>
+  </motion.section>
 );
 
 function formatFileSize(bytes: number): string {
@@ -612,7 +623,12 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
   return (
     <form onSubmit={handleSubmitCreate} noValidate className="flex flex-col gap-5 pb-6">
       {/* Page Header */}
-      <div className="cd flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5 xl:px-6">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+        className="cd flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5 xl:px-6"
+      >
         <div className="flex flex-wrap items-center gap-3.5">
           <button
             type="button"
@@ -641,7 +657,7 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
               </span>
             </nav>
             <h2 className="text-[22px] font-extrabold leading-tight text-[#FFFFFF] sm:text-[24px]">
-              {isEdit ? 'Edit project' : 'New project'}
+              <WordsPullUp text={isEdit ? 'Edit project' : 'New project'} />
             </h2>
           </div>
         </div>
@@ -650,7 +666,7 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
           {requiredChecks.filter((c) => c.valid).length} of {requiredChecks.length}{' '}
           required complete
         </span>
-      </div>
+      </motion.div>
 
       {/* Main Two-Column Responsive Grid (stacks below 1180px) */}
       <div className="grid grid-cols-1 gap-5 min-[1180px]:grid-cols-12 min-[1180px]:items-start">
@@ -1692,7 +1708,12 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
 
         {/* Right Column: Sticky Project Summary Panel */}
         <aside className="min-[1180px]:sticky min-[1180px]:top-0 min-[1180px]:col-span-4">
-          <div className="cd flex flex-col gap-4 p-5 xl:p-6">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+            className="cd flex flex-col gap-4 p-5 xl:p-6"
+          >
             <div>
               <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#C0FF00]">
                 PROJECT SUMMARY
@@ -1844,7 +1865,7 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
                 Cancel
               </button>
             </div>
-          </div>
+          </motion.div>
         </aside>
       </div>
     </form>
