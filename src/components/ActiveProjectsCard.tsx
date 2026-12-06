@@ -115,7 +115,7 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
               delay: 0.18 + idx * 0.055,
               ease: [0.16, 1, 0.3, 1],
             }}
-            className="pr grid grid-cols-[minmax(0,1fr)_auto_38px] items-center gap-x-3 gap-y-2.5 border-t border-[#282828] py-3.5 md:grid-cols-[minmax(0,2.2fr)_minmax(110px,1.25fr)_auto_96px_38px] xl:gap-x-4"
+            className="pr grid grid-cols-[minmax(0,1fr)_auto_38px] items-center gap-x-3 gap-y-2.5 border-t border-[#282828] py-3.5 md:grid-cols-[minmax(0,1.95fr)_minmax(120px,1.15fr)_112px_104px_38px] xl:gap-x-4"
             key={project.id}
           >
             <button
@@ -133,13 +133,10 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
                 >
                   {project.name}
                 </div>
-                <div className="pc truncate" title={project.client}>
-                  {project.client}
-                </div>
               </div>
             </button>
 
-            <div className="col-span-2 min-w-0 md:col-span-1">
+            <div className="min-w-0">
               <div className="pp">
                 <span>Progress</span>
                 <span className="text-[#C9CDD3]">{project.progress}%</span>
@@ -161,7 +158,7 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
               </div>
             </div>
 
-            <div className="dl col-start-3 justify-self-end md:col-start-auto md:justify-self-start">
+            <div className="dl col-span-2 col-start-2 justify-self-end md:col-span-1 md:col-start-auto md:justify-self-start">
               <CalendarIcon size={15} stroke="#8C9199" />
               <span>{project.deadline}</span>
             </div>
