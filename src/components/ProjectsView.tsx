@@ -146,6 +146,8 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
         !q ||
         project.name.toLowerCase().includes(q) ||
         project.client.toLowerCase().includes(q) ||
+        project.status.toLowerCase().includes(q) ||
+        project.category.toLowerCase().includes(q) ||
         project.techStack.some((t) => t.toLowerCase().includes(q)) ||
         project.description.toLowerCase().includes(q);
       return matchCategory && matchStatus && matchQuery;

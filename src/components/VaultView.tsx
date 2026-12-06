@@ -180,43 +180,57 @@ export const VaultView: React.FC<VaultViewProps> = ({
       .map((k) => ({ value: k, label: k }));
   }, [folders, items, clients]);
 
-  // Subfolders directly under currentPath
+  // Subfolders directly under currentPath (filtered by current page search)
   const childFolders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     const direct = folders.filter((f) => samePath(f.parentPath, currentPath));
-    return direct.map((folder) => {
-      const fullPath = [...folder.parentPath, folder.name];
-      const nestedFoldersCount = folders.filter((candidate) =>
-        samePath(candidate.parentPath, fullPath)
-      ).length;
-      const subtreeDocs = items.filter((doc) =>
-        isDescendantOrSelf(doc.folderPath, fullPath)
-      );
-      const previews = subtreeDocs.slice(0, 2).map((doc) => ({
-        title: doc.fileName || doc.title,
-        meta: doc.fileSize || doc.fileType,
-      }));
-      return {
-        id: folder.id,
-        name: folder.name,
-        fullPath,
-        nestedFoldersCount,
-        docCount: subtreeDocs.length,
-        latestUpdated: subtreeDocs[0]?.updatedAt ?? 'Empty',
-        previews,
-      };
-    });
-  }, [folders, items, currentPath]);
+    return direct
+      .map((folder) => {
+        const fullPath = [...folder.parentPath, folder.name];
+        const nestedFoldersCount = folders.filter((candidate) =>
+          samePath(candidate.parentPath, fullPath)
+        ).length;
+        const subtreeDocs = items.filter((doc) =>
+          isDescendantOrSelf(doc.folderPath, fullPath)
+        );
+        const matchesFolderSearch =
+          !q ||
+          folder.name.toLowerCase().includes(q) ||
+          subtreeDocs.some(
+            (doc) =>
+              doc.title.toLowerCase().includes(q) ||
+              doc.fileName.toLowerCase().includes(q)
+          );
+        if (!matchesFolderSearch) return null;
 
-  // Documents directly at currentPath (or across entire Vault when searching)
+        const previews = subtreeDocs.slice(0, 2).map((doc) => ({
+          title: doc.fileName || doc.title,
+          meta: doc.fileSize || doc.fileType,
+        }));
+        return {
+          id: folder.id,
+          name: folder.name,
+          fullPath,
+          nestedFoldersCount,
+          docCount: subtreeDocs.length,
+          latestUpdated: subtreeDocs[0]?.updatedAt ?? 'Empty',
+          previews,
+        };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+  }, [folders, items, currentPath, searchQuery]);
+
+  // Documents strictly scoped to current page view (currentPath & its nested subfolders on search)
   const visibleDocs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (q) {
       return items.filter(
         (doc) =>
-          doc.title.toLowerCase().includes(q) ||
-          pathKey(doc.folderPath).toLowerCase().includes(q) ||
-          doc.fileName.toLowerCase().includes(q) ||
-          (doc.notes ?? '').toLowerCase().includes(q)
+          isDescendantOrSelf(doc.folderPath, currentPath) &&
+          (doc.title.toLowerCase().includes(q) ||
+            doc.fileName.toLowerCase().includes(q) ||
+            pathKey(doc.folderPath).toLowerCase().includes(q) ||
+            (doc.notes ?? '').toLowerCase().includes(q))
       );
     }
     return items.filter((doc) => samePath(doc.folderPath, currentPath));
@@ -497,7 +511,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
       {/* Top Bar: Interactive Breadcrumb + New Folder + Upload Document */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          {currentPath.length > 0 && !hasSearch ? (
+          {currentPath.length > 0 ? (
             <>
               <button
                 type="button"
@@ -625,7 +639,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
       </div>
 
       {/* Subfolders at Current Level */}
-      {!hasSearch && childFolders.length > 0 && (
+      {childFolders.length > 0 && (
         <section aria-label="Vault folders" className="py-4 sm:py-6">
           {currentPath.length > 0 && visibleDocs.length > 0 && (
             <h3 className="mb-5 text-[12px] font-bold uppercase tracking-wider text-[#787878]">

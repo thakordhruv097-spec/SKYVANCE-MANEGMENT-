@@ -357,6 +357,7 @@ export function App() {
         onSelectSection={(section) => {
           setOpenedProjectId(null);
           setProjectForm(null);
+          setSearchQuery('');
           setActiveSection(section);
         }}
         onSelectRecentClient={handleSelectRecentClient}
@@ -377,6 +378,17 @@ export function App() {
           notifications={notifications}
           onMarkAllRead={handleMarkAllRead}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          showDashboardControls={activeSection === 'dashboard' && !projectForm}
+          showSearch={!projectForm}
+          searchPlaceholder={
+            activeSection === 'projects'
+              ? 'Search projects, status, tech stack...'
+              : activeSection === 'vault'
+              ? 'Search folders & documents here...'
+              : activeSection === 'dashboard'
+              ? 'Search projects, clients...'
+              : `Search ${activeSection}...`
+          }
         />
 
         {projectForm ? (

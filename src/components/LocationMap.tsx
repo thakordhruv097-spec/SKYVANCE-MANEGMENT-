@@ -65,6 +65,38 @@ export const LocationMap: React.FC<LocationMapProps> = ({
       mouseY.set(0);
     };
 
+    // Snapshot ancestor scroll offsets at expand time so async pre-click scroll events cannot auto-collapse the card.
+    const ancestorOffsets = new Map<Element, { top: number; left: number }>();
+    let node: HTMLElement | null = containerRef.current?.parentElement ?? null;
+    while (node) {
+      ancestorOffsets.set(node, { top: node.scrollTop, left: node.scrollLeft });
+      node = node.parentElement;
+    }
+    const initialWindowOffset = { x: window.scrollX, y: window.scrollY };
+
+    const handleScroll = (event: Event) => {
+      const target = event.target;
+      if (target === window || target === document) {
+        if (
+          Math.abs(window.scrollY - initialWindowOffset.y) > 1 ||
+          Math.abs(window.scrollX - initialWindowOffset.x) > 1
+        ) {
+          collapse();
+        }
+        return;
+      }
+      if (target instanceof Element) {
+        const baseline = ancestorOffsets.get(target);
+        if (
+          baseline &&
+          (Math.abs(target.scrollTop - baseline.top) > 1 ||
+            Math.abs(target.scrollLeft - baseline.left) > 1)
+        ) {
+          collapse();
+        }
+      }
+    };
+
     const handleOutsidePointerDown = (event: PointerEvent) => {
       if (
         containerRef.current &&
@@ -82,14 +114,14 @@ export const LocationMap: React.FC<LocationMapProps> = ({
 
     document.addEventListener('pointerdown', handleOutsidePointerDown, true);
     document.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('scroll', collapse, { capture: true, passive: true });
+    window.addEventListener('scroll', handleScroll, { capture: true, passive: true });
     window.addEventListener('wheel', collapse, { passive: true });
     window.addEventListener('touchmove', collapse, { passive: true });
 
     return () => {
       document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
       document.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('scroll', collapse, { capture: true });
+      window.removeEventListener('scroll', handleScroll, { capture: true });
       window.removeEventListener('wheel', collapse);
       window.removeEventListener('touchmove', collapse);
     };
