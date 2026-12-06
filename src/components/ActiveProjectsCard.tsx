@@ -41,20 +41,33 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
   onDeleteProject,
 }) => {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const menuContainerRef = useRef<HTMLDivElement>(null);
+  const activeMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleOutside = (event: MouseEvent) => {
+    if (!openMenuId) return;
+
+    const handleOutside = (event: PointerEvent) => {
       if (
-        menuContainerRef.current &&
-        !menuContainerRef.current.contains(event.target as Node)
+        activeMenuRef.current &&
+        !activeMenuRef.current.contains(event.target as Node)
       ) {
         setOpenMenuId(null);
       }
     };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, []);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenMenuId(null);
+      }
+    };
+
+    document.addEventListener('pointerdown', handleOutside, true);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside, true);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenuId]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredProjects = projects.filter((project) => {
@@ -74,7 +87,6 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
       className="cd p-4 xl:p-5"
-      ref={menuContainerRef}
     >
       <div className="ch2">
         <div className="h3">
@@ -168,7 +180,10 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
               className="col-start-2 row-start-1 justify-self-end md:col-start-auto md:row-start-auto md:justify-self-start"
             />
 
-            <div className="relative col-start-3 row-start-1 flex justify-end md:col-start-auto md:row-start-auto">
+            <div
+              ref={openMenuId === project.id ? activeMenuRef : undefined}
+              className="relative col-start-3 row-start-1 flex justify-end md:col-start-auto md:row-start-auto"
+            >
               <button
                 type="button"
                 className="kb"
