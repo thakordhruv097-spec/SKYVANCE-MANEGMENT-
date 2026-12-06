@@ -16,6 +16,7 @@ import {
   List,
   Pencil,
   Plus,
+  ShieldCheck,
   Trash2,
   UploadCloud,
   X,
@@ -788,11 +789,21 @@ export const VaultView: React.FC<VaultViewProps> = ({
               )}
             </>
           ) : (
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-[20px] font-extrabold text-[#FFFFFF] sm:text-[22px]">
-                <WordsPullUp text="Vault" />
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#C0FF00]/30 bg-[#151811] text-[#C0FF00] shadow-[inset_0_1px_0_rgba(192,255,0,0.12)]"
+              >
+                <ShieldCheck size={19} strokeWidth={2.2} />
+              </span>
+              <h2 className="flex items-center text-[24px] font-extrabold leading-none tracking-tight text-[#FFFFFF] sm:text-[26px]">
+                <WordsPullUp text="Vault" className="leading-none" />
               </h2>
-              <span className="rounded-full border border-[#282828] bg-[#161616] px-2.5 py-0.5 text-[12px] font-bold text-[#8C9199]">
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-[#2A2D32] bg-[#161719] px-3 text-[12px] font-bold leading-none text-[#C9CDD3]">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-[#C0FF00]"
+                />
                 {hasSearch
                   ? `${visibleDocs.length} found`
                   : `${items.length} ${items.length === 1 ? 'document' : 'documents'}`}
