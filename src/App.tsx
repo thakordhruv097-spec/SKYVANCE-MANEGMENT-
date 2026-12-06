@@ -244,10 +244,18 @@ export function App() {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
   };
 
-  const handleAddVaultItem = (item: Omit<VaultItem, 'id'>) => {
-    const newId = `doc-${Date.now()}`;
-    setVaultItems((prev) => [{ ...item, id: newId }, ...prev]);
-    showToast(`Uploaded "${item.title}"`);
+  const handleAddVaultItems = (newItems: Omit<VaultItem, 'id'>[]) => {
+    const baseTime = Date.now();
+    const stamped: VaultItem[] = newItems.map((item, idx) => ({
+      ...item,
+      id: `doc-${baseTime}-${idx}`,
+    }));
+    setVaultItems((prev) => [...stamped, ...prev]);
+    showToast(
+      stamped.length === 1
+        ? `Uploaded "${stamped[0].title}"`
+        : `Uploaded ${stamped.length} documents`
+    );
   };
 
   const handleUpdateVaultItem = (
@@ -450,7 +458,7 @@ export function App() {
             folders={vaultFolders}
             clients={INITIAL_CLIENTS}
             searchQuery={searchQuery}
-            onAddVaultItem={handleAddVaultItem}
+            onAddVaultItems={handleAddVaultItems}
             onUpdateVaultItem={handleUpdateVaultItem}
             onDeleteVaultItem={handleDeleteVaultItem}
             onCreateFolder={handleCreateVaultFolder}

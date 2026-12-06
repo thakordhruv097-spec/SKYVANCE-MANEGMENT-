@@ -32,12 +32,22 @@ interface VaultViewProps {
   folders: VaultFolderItem[];
   clients: ClientItem[];
   searchQuery: string;
-  onAddVaultItem: (item: Omit<VaultItem, 'id'>) => void;
+  onAddVaultItems: (items: Omit<VaultItem, 'id'>[]) => void;
   onUpdateVaultItem: (id: string, updates: Partial<Omit<VaultItem, 'id'>>) => void;
   onDeleteVaultItem: (id: string) => void;
   onCreateFolder: (name: string, parentPath: string[]) => void;
   onDeleteFolder: (id: string) => void;
   onNotify: (msg: string) => void;
+}
+
+interface QueuedUploadFile {
+  id: string;
+  title: string;
+  fileName: string;
+  fileSize: string;
+  fileType: VaultFileType;
+  previewUrl?: string;
+  contentText?: string;
 }
 
 const PATH_SEP = ' / ';
@@ -112,7 +122,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
   folders,
   clients,
   searchQuery,
-  onAddVaultItem,
+  onAddVaultItems,
   onUpdateVaultItem,
   onDeleteVaultItem,
   onCreateFolder,
@@ -135,6 +145,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
     | { mode: 'edit'; id: string }
     | null
   >(null);
+  const [queuedFiles, setQueuedFiles] = useState<QueuedUploadFile[]>([]);
   const [formTitle, setFormTitle] = useState('');
   const [formFolderKey, setFormFolderKey] = useState(
     clients[0]?.name ?? 'Saheb Paper Pvt. Ltd.'
@@ -229,6 +240,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
         : currentPath.length > 0
         ? currentPath
         : [clients[0]?.name ?? 'Saheb Paper Pvt. Ltd.'];
+    setQueuedFiles([]);
     setFormTitle('');
     setFormFolderKey(pathKey(effective));
     setFormFileName('');
@@ -249,6 +261,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
     setReadDocId(null);
     setConfirmDeleteId(null);
     setFileError(null);
+    setQueuedFiles([]);
     setFormTitle(doc.title);
     setFormFolderKey(pathKey(doc.folderPath));
     setFormFileName(doc.fileName);
@@ -260,85 +273,151 @@ export const VaultView: React.FC<VaultViewProps> = ({
     setDocModal({ mode: 'edit', id: doc.id });
   };
 
-  const handleFilePick = (files: FileList | null) => {
-    const file = files?.[0];
-    if (!file) return;
-
-    const detectedType = detectFileType(file.name, file.type);
-    setFormFileName(file.name);
-    setFormFileSize(formatSize(file.size));
-    setFormFileType(detectedType);
+  const handleFilePick = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const picked = Array.from(fileList);
     setFileError(null);
 
-    if (!formTitle.trim()) {
-      setFormTitle(file.name.replace(/\.[^.]+$/, ''));
+    if (docModal?.mode === 'edit') {
+      const file = picked[0];
+      const detectedType = detectFileType(file.name, file.type);
+      setFormFileName(file.name);
+      setFormFileSize(formatSize(file.size));
+      setFormFileType(detectedType);
+
+      if (!formTitle.trim()) {
+        setFormTitle(file.name.replace(/\.[^.]+$/, ''));
+      }
+
+      if (detectedType === 'Image') {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') setFormPreviewUrl(reader.result);
+        };
+        reader.readAsDataURL(file);
+        setFormContentText('');
+      } else if (detectedType === 'PDF') {
+        setFormPreviewUrl(URL.createObjectURL(file));
+        setFormContentText('');
+      } else if (detectedType === 'Text' || /\.(csv|json|txt|md)$/i.test(file.name)) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            setFormContentText(reader.result.slice(0, 12000));
+          }
+        };
+        reader.readAsText(file);
+        setFormPreviewUrl('');
+      } else {
+        setFormPreviewUrl('');
+        setFormContentText('');
+      }
+      return;
     }
 
-    if (detectedType === 'Image') {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setFormPreviewUrl(reader.result);
-        }
+    // Batch multi-file queueing for Upload mode
+    const batchEntries: QueuedUploadFile[] = picked.map((file, idx) => {
+      const detectedType = detectFileType(file.name, file.type);
+      const id = `q-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+      const entry: QueuedUploadFile = {
+        id,
+        title: file.name.replace(/\.[^.]+$/, ''),
+        fileName: file.name,
+        fileSize: formatSize(file.size),
+        fileType: detectedType,
+        previewUrl: detectedType === 'PDF' ? URL.createObjectURL(file) : undefined,
       };
-      reader.readAsDataURL(file);
-      setFormContentText('');
-      return;
-    }
 
-    if (detectedType === 'PDF') {
-      const objectUrl = URL.createObjectURL(file);
-      setFormPreviewUrl(objectUrl);
-      setFormContentText('');
-      return;
-    }
+      if (detectedType === 'Image') {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            const url = reader.result;
+            setQueuedFiles((prev) =>
+              prev.map((item) => (item.id === id ? { ...item, previewUrl: url } : item))
+            );
+          }
+        };
+        reader.readAsDataURL(file);
+      } else if (detectedType === 'Text' || /\.(csv|json|txt|md)$/i.test(file.name)) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            const txt = reader.result.slice(0, 12000);
+            setQueuedFiles((prev) =>
+              prev.map((item) => (item.id === id ? { ...item, contentText: txt } : item))
+            );
+          }
+        };
+        reader.readAsText(file);
+      }
 
-    if (detectedType === 'Text' || /\.(csv|json|txt|md)$/i.test(file.name)) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setFormContentText(reader.result.slice(0, 12000));
-        }
-      };
-      reader.readAsText(file);
-      setFormPreviewUrl('');
-      return;
-    }
+      return entry;
+    });
 
-    setFormPreviewUrl('');
-    setFormContentText('');
+    setQueuedFiles((prev) => {
+      const next = [...prev, ...batchEntries];
+      if (next.length === 1 && !formTitle.trim()) {
+        setFormTitle(next[0].title);
+      } else if (next.length > 1) {
+        setFormTitle('');
+      }
+      return next;
+    });
+
+    if (uploadInputRef.current) {
+      uploadInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveQueuedFile = (id: string) => {
+    setQueuedFiles((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      if (next.length === 1) {
+        setFormTitle(next[0].title);
+      }
+      return next;
+    });
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!docModal) return;
 
-    // Require an actual uploaded/selected file before adding a document
-    if (!formFileName.trim()) {
-      setFileError('Please select or drop a file first — upload is required.');
-      return;
-    }
-
-    const cleanTitle =
-      formTitle.trim() || formFileName.replace(/\.[^.]+$/, '');
     const targetPath = parsePathKey(formFolderKey);
 
     if (docModal.mode === 'upload') {
-      onAddVaultItem({
-        title: cleanTitle,
+      if (queuedFiles.length === 0) {
+        setFileError('Please select or drop at least one file first — upload is required.');
+        return;
+      }
+
+      const today = getTodayDisplay();
+      const payload: Omit<VaultItem, 'id'>[] = queuedFiles.map((q) => ({
+        title:
+          queuedFiles.length === 1 && formTitle.trim()
+            ? formTitle.trim()
+            : q.title,
         folderPath: targetPath,
-        fileName: formFileName.trim(),
-        fileSize: formFileSize || 'Ready',
-        fileType: formFileType,
-        updatedAt: getTodayDisplay(),
-        notes: formNotes.trim() || undefined,
-        previewUrl: formPreviewUrl || undefined,
-        contentText: formContentText.trim() || undefined,
-      });
+        fileName: q.fileName,
+        fileSize: q.fileSize,
+        fileType: q.fileType,
+        updatedAt: today,
+        previewUrl: q.previewUrl,
+        contentText: q.contentText,
+      }));
+
+      onAddVaultItems(payload);
       if (!samePath(currentPath, targetPath)) {
         setCurrentPath(targetPath);
       }
     } else {
+      if (!formFileName.trim()) {
+        setFileError('Please select or drop a file first.');
+        return;
+      }
+      const cleanTitle =
+        formTitle.trim() || formFileName.replace(/\.[^.]+$/, '');
       onUpdateVaultItem(docModal.id, {
         title: cleanTitle,
         folderPath: targetPath,
@@ -673,34 +752,38 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   return (
                     <article
                       key={doc.id}
-                      className="cd flex flex-col gap-3.5 p-4 transition hover:border-[#3A3D42] xl:p-5"
+                      className="cd flex flex-col gap-3 p-4 transition hover:border-[#3A3D42]"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setReadDocId(doc.id)}
-                        className="group flex min-w-0 items-center gap-3 text-left"
-                      >
-                        <span className="tile transition group-hover:border-[#C0FF00]/50">
-                          {renderFileIcon(doc.fileType)}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <h3
-                            className="truncate text-[15px] font-extrabold text-[#FFFFFF] transition group-hover:text-[#C0FF00]"
-                            title={doc.title}
-                          >
-                            {doc.title}
-                          </h3>
-                          <p className="truncate text-[12.5px] font-medium text-[#787878]">
-                            {pathKey(doc.folderPath)}
-                          </p>
-                        </div>
-                      </button>
-
-                      {doc.previewUrl && doc.fileType === 'Image' ? (
+                      <div className="flex items-center justify-between gap-2.5">
                         <button
                           type="button"
                           onClick={() => setReadDocId(doc.id)}
-                          className="relative h-28 w-full overflow-hidden rounded-[16px] border border-[#282828] bg-[#0E0E0E]"
+                          className="group flex min-w-0 flex-1 items-center gap-3 text-left"
+                        >
+                          <span className="tile shrink-0 transition group-hover:border-[#C0FF00]/50">
+                            {renderFileIcon(doc.fileType)}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h3
+                              className="truncate text-[14.5px] font-extrabold text-[#FFFFFF] transition group-hover:text-[#C0FF00]"
+                              title={doc.title}
+                            >
+                              {doc.title}
+                            </h3>
+                            <p className="truncate text-[12px] font-medium text-[#787878]">
+                              {hasSearch
+                                ? `${pathKey(doc.folderPath)} · ${doc.fileSize}`
+                                : `${doc.fileType} · ${doc.fileSize}`}
+                            </p>
+                          </div>
+                        </button>
+                      </div>
+
+                      {doc.previewUrl && doc.fileType === 'Image' && (
+                        <button
+                          type="button"
+                          onClick={() => setReadDocId(doc.id)}
+                          className="relative h-28 w-full overflow-hidden rounded-[14px] border border-[#282828] bg-[#0E0E0E]"
                         >
                           <img
                             src={doc.previewUrl}
@@ -708,29 +791,10 @@ export const VaultView: React.FC<VaultViewProps> = ({
                             className="h-full w-full object-cover"
                           />
                         </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setReadDocId(doc.id)}
-                          className="flex w-full items-center justify-between gap-2 rounded-[16px] border border-[#282828] bg-[#0E0E0E] px-3.5 py-2.5 text-left transition hover:border-[#3A3D42]"
-                        >
-                          <span className="truncate text-[12.5px] font-semibold text-[#C9CDD3]">
-                            {doc.fileName}
-                          </span>
-                          <span className="shrink-0 rounded-full bg-[#1E1E1E] px-2.5 py-0.5 text-[11px] font-bold text-[#8C9199]">
-                            {doc.fileSize}
-                          </span>
-                        </button>
                       )}
 
-                      {doc.notes && (
-                        <p className="line-clamp-2 text-[12.5px] font-medium text-[#8C9199]">
-                          {doc.notes}
-                        </p>
-                      )}
-
-                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#282828] pt-3">
-                        <span className="text-[12px] font-semibold text-[#787878]">
+                      <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[11.5px] font-semibold text-[#787878]">
                           {doc.updatedAt}
                         </span>
 
@@ -1138,14 +1202,14 @@ export const VaultView: React.FC<VaultViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={
-              docModal.mode === 'upload' ? 'Upload Document' : 'Edit Document'
+              docModal.mode === 'upload' ? 'Upload Documents' : 'Edit Document'
             }
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden rounded-[28px] border border-[#282828] bg-[#161616] shadow-[0_32px_90px_rgba(0,0,0,0.92)]"
           >
             <div className="flex items-center justify-between border-b border-[#282828] px-6 py-4">
               <h3 className="text-[19px] font-extrabold text-[#FFFFFF]">
-                {docModal.mode === 'upload' ? 'Upload Document' : 'Edit Document'}
+                {docModal.mode === 'upload' ? 'Upload Documents' : 'Edit Document'}
               </h3>
               <button
                 type="button"
@@ -1163,7 +1227,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
               className="flex min-h-0 flex-1 flex-col"
             >
               <div className="flex-1 space-y-4 overflow-y-auto p-6">
-                {/* Required File Dropzone */}
+                {/* Required Multi-File Dropzone */}
                 <div>
                   <div
                     onDragOver={(e) => e.preventDefault()}
@@ -1175,7 +1239,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
                     className={`flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[18px] border border-dashed bg-[#0E0E0E] p-5 text-center transition ${
                       fileError
                         ? 'border-[#FF5A52]'
-                        : formFileName
+                        : (docModal.mode === 'upload'
+                            ? queuedFiles.length > 0
+                            : Boolean(formFileName))
                         ? 'border-[#C0FF00]/65'
                         : 'border-[#383838] hover:border-[#C0FF00]/65'
                     }`}
@@ -1185,17 +1251,24 @@ export const VaultView: React.FC<VaultViewProps> = ({
                       className={fileError ? 'text-[#FF5A52]' : 'text-[#C0FF00]'}
                     />
                     <div className="text-[13.5px] font-bold text-[#F2F3F5]">
-                      {formFileName
+                      {docModal.mode === 'upload'
+                        ? queuedFiles.length > 0
+                          ? `${queuedFiles.length} ${
+                              queuedFiles.length === 1 ? 'file' : 'files'
+                            } selected · Click to add more`
+                          : 'Select or drop one or many files *'
+                        : formFileName
                         ? `${formFileName} (${formFileSize || 'Ready'})`
-                        : 'Click or drag document to upload *'}
+                        : 'Select replacement file *'}
                     </div>
                     <div className="text-[11.5px] font-medium text-[#787878]">
-                      Supports PDF, PNG/JPG, Word, Excel, CSV, TXT
+                      PDF, PNG/JPG, Word, Excel, CSV, TXT
                     </div>
                     <input
                       ref={uploadInputRef}
                       id="doc-file-input"
                       type="file"
+                      multiple={docModal.mode === 'upload'}
                       accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt,.md"
                       onChange={(e) => handleFilePick(e.target.files)}
                       className="hidden"
@@ -1211,22 +1284,57 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   )}
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="doc-title"
-                    className="mb-1.5 block text-[13px] font-bold text-[#C9CDD3]"
+                {/* Selected Multi-File Queue */}
+                {docModal.mode === 'upload' && queuedFiles.length > 0 && (
+                  <div
+                    aria-label="Selected files queue"
+                    className="max-h-40 space-y-2 overflow-y-auto rounded-[16px] border border-[#282828] bg-[#111111] p-3"
                   >
-                    Document title
-                  </label>
-                  <input
-                    id="doc-title"
-                    type="text"
-                    value={formTitle}
-                    onChange={(e) => setFormTitle(e.target.value)}
-                    placeholder="Auto-fills from uploaded file name"
-                    className="min-h-[46px] w-full rounded-full border border-[#282828] bg-[#0E0E0E] px-4 py-2.5 text-[14px] font-medium text-[#F2F3F5] placeholder-[#787878] outline-none focus:border-[#C0FF00]/65"
-                  />
-                </div>
+                    {queuedFiles.map((q) => (
+                      <div
+                        key={q.id}
+                        className="flex items-center justify-between gap-2 rounded-[12px] border border-[#242424] bg-[#0E0E0E] px-3 py-2"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {renderFileIcon(q.fileType)}
+                          <span className="truncate text-[13px] font-bold text-[#F2F3F5]">
+                            {q.fileName}
+                          </span>
+                          <span className="shrink-0 text-[11.5px] font-semibold text-[#787878]">
+                            {q.fileSize}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveQueuedFile(q.id)}
+                          aria-label={`Remove ${q.fileName}`}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#8C9199] hover:bg-[#222222] hover:text-[#FFFFFF]"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {(docModal.mode === 'edit' || queuedFiles.length <= 1) && (
+                  <div>
+                    <label
+                      htmlFor="doc-title"
+                      className="mb-1.5 block text-[13px] font-bold text-[#C9CDD3]"
+                    >
+                      Document title
+                    </label>
+                    <input
+                      id="doc-title"
+                      type="text"
+                      value={formTitle}
+                      onChange={(e) => setFormTitle(e.target.value)}
+                      placeholder="Auto-fills from file name"
+                      className="min-h-[46px] w-full rounded-full border border-[#282828] bg-[#0E0E0E] px-4 py-2.5 text-[14px] font-medium text-[#F2F3F5] placeholder-[#787878] outline-none focus:border-[#C0FF00]/65"
+                    />
+                  </div>
+                )}
 
                 <SkyvanceSelect
                   label="Folder"
@@ -1235,24 +1343,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   onChange={setFormFolderKey}
                 />
 
-                <div>
-                  <label
-                    htmlFor="doc-notes"
-                    className="mb-1.5 block text-[13px] font-bold text-[#C9CDD3]"
-                  >
-                    Notes / Summary
-                  </label>
-                  <textarea
-                    id="doc-notes"
-                    rows={3}
-                    value={formNotes}
-                    onChange={(e) => setFormNotes(e.target.value)}
-                    placeholder="Optional document notes..."
-                    className="w-full resize-none rounded-[18px] border border-[#282828] bg-[#0E0E0E] p-3.5 text-[13.5px] font-medium text-[#F2F3F5] placeholder-[#787878] outline-none focus:border-[#C0FF00]/65"
-                  />
-                </div>
-
-                {formContentText && (
+                {docModal.mode === 'edit' && formContentText && (
                   <div>
                     <label
                       htmlFor="doc-content-text"
@@ -1283,7 +1374,11 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   type="submit"
                   className="min-h-[44px] rounded-full bg-[#C0FF00] px-6 py-2 text-[13.5px] font-extrabold text-[#0E0E0E] shadow-[0_6px_20px_rgba(192,255,0,0.24)] hover:brightness-105"
                 >
-                  {docModal.mode === 'upload' ? 'Upload Document' : 'Save Changes'}
+                  {docModal.mode === 'upload'
+                    ? queuedFiles.length > 1
+                      ? `Upload ${queuedFiles.length} Documents`
+                      : 'Upload Document'
+                    : 'Save Changes'}
                 </button>
               </div>
             </form>
