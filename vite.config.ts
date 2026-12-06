@@ -239,13 +239,14 @@ const mapsResolverMiddleware: Connect.NextHandleFunction = async (
   }
 };
 
-const isGitHubActions = Boolean(
-  (globalThis as { process?: { env?: Record<string, string | undefined> } })
-    .process?.env?.GITHUB_ACTIONS
-);
+const envVars = (
+  globalThis as { process?: { env?: Record<string, string | undefined> } }
+).process?.env;
+const isGitHubActions = Boolean(envVars?.GITHUB_ACTIONS);
+const repoSlug = envVars?.GITHUB_REPOSITORY?.split('/')[1] || 'Skyvance-dashboard';
 
 export default defineConfig({
-  base: isGitHubActions ? '/SKYVANCE-MANEGMENT-/' : '/',
+  base: isGitHubActions ? `/${repoSlug}/` : '/',
   plugins: [
     react(),
     tailwindcss(),
