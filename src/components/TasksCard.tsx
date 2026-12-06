@@ -1,6 +1,8 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import type { TaskItem } from '../types/dashboard';
 import { CheckIcon } from './Icons';
+import { WordsPullUp } from './WordsPullUp';
 
 interface TasksCardProps {
   tasks: TaskItem[];
@@ -11,17 +13,31 @@ export const TasksCard: React.FC<TasksCardProps> = ({ tasks, onToggleTask }) => 
   const doneCount = tasks.filter((t) => t.done).length;
 
   return (
-    <div className="cd p-4 xl:p-5">
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
+      className="cd p-4 xl:p-5"
+    >
       <div className="ch2">
-        <div className="h3">Today&apos;s tasks</div>
+        <div className="h3">
+          <WordsPullUp text="Today's tasks" />
+        </div>
         <span className="pc">
           {doneCount} of {tasks.length} done
         </span>
       </div>
 
-      {tasks.map((task) => (
-        <button
+      {tasks.map((task, idx) => (
+        <motion.button
           key={task.id}
+          initial={{ opacity: 0, x: -8 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{
+            duration: 0.38,
+            delay: 0.32 + idx * 0.05,
+            ease: [0.16, 1, 0.3, 1],
+          }}
           type="button"
           className="tk"
           onClick={() => onToggleTask(task.id)}
@@ -40,8 +56,8 @@ export const TasksCard: React.FC<TasksCardProps> = ({ tasks, onToggleTask }) => 
           >
             {task.title}
           </span>
-        </button>
+        </motion.button>
       ))}
-    </div>
+    </motion.div>
   );
 };

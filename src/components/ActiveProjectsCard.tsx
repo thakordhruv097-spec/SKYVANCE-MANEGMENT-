@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import type { ProjectCategory, ProjectItem, ProjectStatus } from '../types/dashboard';
 import {
   CalendarIcon,
@@ -68,7 +69,13 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
   });
 
   return (
-    <div className="cd p-4 xl:p-5" ref={menuContainerRef}>
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
+      className="cd p-4 xl:p-5"
+      ref={menuContainerRef}
+    >
       <div className="ch2">
         <div className="h3">
           <WordsPullUp text="Active projects" />
@@ -99,8 +106,15 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
           </p>
         </div>
       ) : (
-        filteredProjects.map((project) => (
-          <div
+        filteredProjects.map((project, idx) => (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.42,
+              delay: 0.18 + idx * 0.055,
+              ease: [0.16, 1, 0.3, 1],
+            }}
             className="pr grid grid-cols-[minmax(0,1fr)_auto_38px] items-center gap-x-3 gap-y-2.5 border-t border-[#282828] py-3.5 md:grid-cols-[minmax(0,2.2fr)_minmax(110px,1.25fr)_auto_96px_38px] xl:gap-x-4"
             key={project.id}
           >
@@ -131,7 +145,19 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
                 <span className="text-[#C9CDD3]">{project.progress}%</span>
               </div>
               <div className="bar">
-                <i style={{ width: `${project.progress}%` }} />
+                <motion.i
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{
+                    duration: 0.72,
+                    delay: 0.24 + idx * 0.06,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  style={{
+                    width: `${project.progress}%`,
+                    transformOrigin: 'left center',
+                  }}
+                />
               </div>
             </div>
 
@@ -226,9 +252,9 @@ export const ActiveProjectsCard: React.FC<ActiveProjectsCardProps> = ({
                 </div>
               )}
             </div>
-          </div>
+          </motion.div>
         ))
       )}
-    </div>
+    </motion.div>
   );
 };

@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { motion, useInView } from 'motion/react';
+import React from 'react';
+import { motion } from 'motion/react';
 
 interface WordsPullUpProps {
   text: string;
@@ -14,22 +14,20 @@ export const WordsPullUp: React.FC<WordsPullUpProps> = ({
   showAsterisk = false,
   style,
 }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true });
   const words = text.split(' ').filter(Boolean);
 
   return (
-    <span ref={ref} className={`inline-flex flex-wrap ${className}`} style={style}>
+    <span className={`inline-flex flex-wrap ${className}`} style={style}>
       {words.map((word, i) => {
         const isLast = i === words.length - 1;
         return (
           <motion.span
             key={`${word}-${i}`}
             initial={{ y: 20, opacity: 0 }}
-            animate={isInView ? { y: 0, opacity: 1 } : {}}
+            animate={{ y: 0, opacity: 1 }}
             transition={{
-              duration: 0.6,
-              delay: i * 0.08,
+              duration: 0.55,
+              delay: i * 0.075,
               ease: [0.16, 1, 0.3, 1],
             }}
             className="relative inline-block"
@@ -64,9 +62,6 @@ export const WordsPullUpMultiStyle: React.FC<WordsPullUpMultiStyleProps> = ({
   className = '',
   style,
 }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true });
-
   const words: { word: string; className?: string }[] = [];
   segments.forEach((seg) => {
     seg.text.split(' ').forEach((w) => {
@@ -75,21 +70,17 @@ export const WordsPullUpMultiStyle: React.FC<WordsPullUpMultiStyleProps> = ({
   });
 
   return (
-    <span
-      ref={ref}
-      className={`inline-flex flex-wrap ${className}`}
-      style={style}
-    >
+    <span className={`inline-flex flex-wrap ${className}`} style={style}>
       {words.map((w, i) => {
         const isLast = i === words.length - 1;
         return (
           <motion.span
             key={`${w.word}-${i}`}
             initial={{ y: 20, opacity: 0 }}
-            animate={isInView ? { y: 0, opacity: 1 } : {}}
+            animate={{ y: 0, opacity: 1 }}
             transition={{
-              duration: 0.6,
-              delay: i * 0.08,
+              duration: 0.55,
+              delay: i * 0.075,
               ease: [0.16, 1, 0.3, 1],
             }}
             className={`inline-block ${w.className ?? ''}`}

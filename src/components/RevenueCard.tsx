@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
 import type { RevenueMonth } from '../types/dashboard';
 import { WordsPullUp } from './WordsPullUp';
 
@@ -18,7 +19,12 @@ export const RevenueCard: React.FC<RevenueCardProps> = ({
   const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
 
   return (
-    <div className="cd p-4 xl:p-5">
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+      className="cd p-4 xl:p-5"
+    >
       <div className="ch2">
         <div className="h3">
           <WordsPullUp text="Revenue" />
@@ -34,7 +40,7 @@ export const RevenueCard: React.FC<RevenueCardProps> = ({
       </div>
 
       <div className="bars" aria-label="Monthly revenue chart">
-        {history.map((item) => (
+        {history.map((item, idx) => (
           <div
             key={item.month}
             className={`bc ${item.highlighted ? 'hl' : ''}`}
@@ -46,14 +52,24 @@ export const RevenueCard: React.FC<RevenueCardProps> = ({
                 {formatInr(item.amount)}
               </div>
             )}
-            <i
-              style={{ height: `${item.barHeightPx}px` }}
+            <motion.i
+              initial={{ scaleY: 0, opacity: 0.25 }}
+              animate={{ scaleY: 1, opacity: 1 }}
+              transition={{
+                duration: 0.65,
+                delay: 0.24 + idx * 0.06,
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              style={{
+                height: `${item.barHeightPx}px`,
+                transformOrigin: 'bottom center',
+              }}
               aria-label={`${item.month}: ${formatInr(item.amount)}`}
             />
             {item.month}
           </div>
         ))}
       </div>
-    </div>
+    </motion.div>
   );
 };
