@@ -462,7 +462,8 @@ export function App() {
       />
 
       <main className="flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden p-4 pb-8 lg:h-screen lg:overflow-y-auto xl:p-6 xl:pb-8">
-        {(activeSection !== 'vault' || Boolean(projectForm)) && (
+        {(Boolean(projectForm) ||
+          (activeSection !== 'vault' && activeSection !== 'projects')) && (
           <TopBar
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
@@ -476,9 +477,7 @@ export function App() {
             showDashboardControls={activeSection === 'dashboard' && !projectForm}
             showSearch={!projectForm}
             searchPlaceholder={
-              activeSection === 'projects'
-                ? 'Search projects, status, tech stack...'
-                : activeSection === 'dashboard'
+              activeSection === 'dashboard'
                 ? 'Search projects, clients...'
                 : `Search ${activeSection}...`
             }
@@ -555,6 +554,8 @@ export function App() {
           <ProjectsView
             projects={projects}
             searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
             onOpenNewProject={handleOpenNewProject}
             onOpenProject={setOpenedProjectId}
           />

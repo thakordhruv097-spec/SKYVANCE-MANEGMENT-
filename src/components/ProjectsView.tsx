@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { LayoutGrid, List, SlidersHorizontal } from 'lucide-react';
+import { LayoutGrid, List, Menu, SlidersHorizontal, X } from 'lucide-react';
 import type {
   ProjectCategory,
   ProjectItem,
@@ -14,6 +14,7 @@ import {
   MonitorIcon,
   PlusIcon,
   ProjectsIcon,
+  SearchIcon,
   SmartphoneIcon,
   TasksIcon,
 } from './Icons';
@@ -24,6 +25,8 @@ import { WordsPullUp } from './WordsPullUp';
 interface ProjectsViewProps {
   projects: ProjectItem[];
   searchQuery: string;
+  onSearchChange: (value: string) => void;
+  onOpenMobileMenu: () => void;
   onOpenNewProject: () => void;
   onOpenProject: (id: string) => void;
 }
@@ -74,6 +77,8 @@ function renderProjectIcon(iconType: ProjectItem['iconType']) {
 export const ProjectsView: React.FC<ProjectsViewProps> = ({
   projects,
   searchQuery,
+  onSearchChange,
+  onOpenMobileMenu,
   onOpenNewProject,
   onOpenProject,
 }) => {
@@ -162,8 +167,96 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
     });
   }, [projects, categoryFilter, statusFilter, searchQuery, sortBy]);
 
+  const hasSearch = searchQuery.trim().length > 0;
+
   return (
     <div className="flex flex-col gap-4">
+      {/* Unified Projects Top Header: Title + Badge opposite Search + New project */}
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          className="ib order-1 shrink-0 lg:hidden"
+          aria-label="Open navigation menu"
+        >
+          <Menu size={20} color="#F2F3F5" />
+        </button>
+
+        <label className="sr order-2 min-w-0 flex-1 sm:w-64 sm:flex-initial lg:order-2 lg:ml-auto lg:w-64 xl:w-72">
+          <SearchIcon size={18} stroke="#8C9199" />
+          <span className="sr-only">Search</span>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search projects, status, tech stack..."
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              aria-label="Clear search"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#8C9199] hover:bg-[#282828] hover:text-[#FFFFFF]"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </label>
+
+        <div className="order-3 flex basis-full min-w-0 items-center gap-3 lg:order-1 lg:basis-auto">
+          <span
+            aria-hidden="true"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-white/[0.14] bg-gradient-to-b from-[#2A2D33] via-[#17181C] to-[#0D0E10] shadow-[0_10px_24px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.22)]"
+          >
+            <ProjectsIcon
+              size={21}
+              stroke="#F2F3F5"
+              accentColor="#C0FF00"
+              strokeWidth={1.9}
+            />
+          </span>
+          <h2 className="flex items-center text-[24px] font-extrabold leading-none tracking-tight text-[#FFFFFF] sm:text-[26px]">
+            <WordsPullUp text="Projects" className="leading-none" />
+          </h2>
+          <div className="inline-flex h-8 items-center gap-2 rounded-full border border-white/[0.11] bg-gradient-to-b from-[#202227] to-[#121316] px-3.5 shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.14)]">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-[#C0FF00] shadow-[0_0_8px_rgba(192,255,0,0.85)]"
+            />
+            {hasSearch ? (
+              <span className="flex items-baseline gap-1.5">
+                <span className="text-[12.5px] font-extrabold tabular-nums text-[#C0FF00]">
+                  {filteredProjects.length}
+                </span>
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#A1A6AE]">
+                  Found
+                </span>
+              </span>
+            ) : (
+              <span className="flex items-center gap-2">
+                <span className="inline-flex items-baseline gap-1.5">
+                  <span className="text-[12.5px] font-extrabold tabular-nums text-[#C0FF00]">
+                    {stats.total}
+                  </span>
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#C9CDD3]">
+                    {stats.total === 1 ? 'Project' : 'Projects'}
+                  </span>
+                </span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenNewProject}
+          className="nw order-4 shrink-0 lg:order-3"
+        >
+          <PlusIcon size={17} stroke="#0E0E0E" strokeWidth={2.5} />
+          <span>New project</span>
+        </button>
+      </header>
+
       {/* Portfolio Summary KPIs */}
       <section
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
