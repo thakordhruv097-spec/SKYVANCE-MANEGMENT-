@@ -237,11 +237,11 @@ export const INITIAL_PROJECTS: ProjectItem[] = [
 
 export const REVENUE_HISTORY: RevenueMonth[] = [
   { month: 'Jul', amount: 112000, barHeightPx: 62 },
-  { month: 'Aug', amount: 88000, barHeightPx: 48 },
-  { month: 'Sep', amount: 168000, barHeightPx: 92 },
-  { month: 'Oct', amount: 128000, barHeightPx: 70 },
-  { month: 'Nov', amount: 162000, barHeightPx: 110 },
-  { month: 'Dec', amount: 185000, barHeightPx: 100, highlighted: true },
+  { month: 'Aug', amount: 88000, barHeightPx: 49 },
+  { month: 'Sep', amount: 168000, barHeightPx: 93 },
+  { month: 'Oct', amount: 128000, barHeightPx: 71 },
+  { month: 'Nov', amount: 162000, barHeightPx: 89 },
+  { month: 'Dec', amount: 185000, barHeightPx: 102, highlighted: true },
 ];
 
 export const WEEKLY_DEADLINES: DeadlineItem[] = [
