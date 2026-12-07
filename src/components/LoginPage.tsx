@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { motion } from 'motion/react';
 import { USER_PROFILE } from '../data/mockData';
@@ -19,6 +19,109 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [remember, setRemember] = useState(true);
   const [touched, setTouched] = useState<{ email?: boolean; password?: boolean }>({});
   const [helperNotice, setHelperNotice] = useState<string | null>(null);
+  const videoARef = useRef<HTMLVideoElement>(null);
+  const videoBRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const videos = [videoARef.current, videoBRef.current];
+    const [primary, secondary] = videos;
+    if (!primary || !secondary) return;
+
+    let rafId = 0;
+    let activeIdx: 0 | 1 = 0;
+    let handoffActive = false;
+
+    primary.style.zIndex = '0';
+    primary.style.opacity = '1';
+    secondary.style.zIndex = '1';
+    secondary.style.opacity = '0';
+    secondary.pause();
+    primary.play().catch(() => {});
+
+    const completeHandoff = (currentIdx: 0 | 1) => {
+      const nextIdx: 0 | 1 = currentIdx === 0 ? 1 : 0;
+      const outgoing = videos[currentIdx]!;
+      const incoming = videos[nextIdx]!;
+
+      incoming.style.opacity = '1';
+      incoming.style.zIndex = '0';
+      if (incoming.paused) {
+        incoming.play().catch(() => {});
+      }
+
+      outgoing.pause();
+      try {
+        outgoing.currentTime = 0;
+      } catch {
+        // Ignore seek errors while metadata reloads
+      }
+      outgoing.style.opacity = '0';
+      outgoing.style.zIndex = '1';
+
+      activeIdx = nextIdx;
+      handoffActive = false;
+    };
+
+    const tick = () => {
+      const active = videos[activeIdx]!;
+      const standbyIdx: 0 | 1 = activeIdx === 0 ? 1 : 0;
+      const standby = videos[standbyIdx]!;
+      const duration = active.duration;
+
+      if (Number.isFinite(duration) && duration > 1.2) {
+        const windowSec = Math.min(2.2, Math.max(0.6, duration * 0.22));
+        const endMargin = Math.min(0.15, duration * 0.03);
+        const fadeStartTime = Math.max(0, duration - windowSec - endMargin);
+        const nowTime = active.currentTime;
+
+        if (!handoffActive && nowTime >= fadeStartTime) {
+          handoffActive = true;
+          try {
+            standby.currentTime = 0;
+          } catch {
+            // Ignore seek before buffer is ready
+          }
+          standby.style.zIndex = '1';
+          active.style.zIndex = '0';
+          standby.style.opacity = '0';
+          standby.play().catch(() => {});
+        }
+
+        if (handoffActive) {
+          const raw = Math.min(1, Math.max(0, (nowTime - fadeStartTime) / windowSec));
+          const eased = raw * raw * (3 - 2 * raw);
+          if (standby.readyState >= 2) {
+            standby.style.opacity = eased.toFixed(4);
+          }
+          if (raw >= 1 || active.ended) {
+            completeHandoff(activeIdx);
+          }
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const handleEnded = (idx: 0 | 1) => {
+      if (idx === activeIdx) {
+        completeHandoff(idx);
+      }
+    };
+
+    const onEndedA = () => handleEnded(0);
+    const onEndedB = () => handleEnded(1);
+    primary.addEventListener('ended', onEndedA);
+    secondary.addEventListener('ended', onEndedB);
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      primary.removeEventListener('ended', onEndedA);
+      secondary.removeEventListener('ended', onEndedB);
+      primary.pause();
+      secondary.pause();
+    };
+  }, []);
 
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const isPasswordValid = password.trim().length >= 4;
@@ -43,16 +146,33 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
   return (
     <div className="relative flex min-h-screen w-full items-center justify-center overflow-x-hidden bg-[#0E0E0E] p-4 sm:p-6 lg:justify-end lg:pr-14 xl:pr-24">
-      {/* Ambient Background Video */}
-      <video
-        autoPlay
-        loop
-        muted
-        playsInline
+      {/* Seamless Dual-Layer Crossfade Background Video Loop */}
+      <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-80"
-        src={LOGIN_BG_VIDEO_URL}
-      />
+        className="pointer-events-none fixed inset-0 overflow-hidden bg-[#0E0E0E] opacity-80"
+      >
+        <video
+          ref={videoARef}
+          autoPlay
+          muted
+          playsInline
+          preload="auto"
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover"
+          style={{ opacity: 1, zIndex: 0 }}
+          src={LOGIN_BG_VIDEO_URL}
+        />
+        <video
+          ref={videoBRef}
+          muted
+          playsInline
+          preload="auto"
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover"
+          style={{ opacity: 0, zIndex: 1 }}
+          src={LOGIN_BG_VIDEO_URL}
+        />
+      </div>
 
       {/* Subtle directional vignette so the video stays clear on the left and legible behind the right card */}
       <div
