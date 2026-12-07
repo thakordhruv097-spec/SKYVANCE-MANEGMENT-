@@ -14,9 +14,9 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   List,
+  Menu,
   Pencil,
   Plus,
-  ShieldCheck,
   Trash2,
   UploadCloud,
   X,
@@ -29,6 +29,7 @@ import type {
 } from '../types/dashboard';
 import { formatDisplayDate } from '../utils/projectHelpers';
 import { GlassFolder, type FolderArtTone } from './GlassFolder';
+import { SearchIcon, VaultIcon } from './Icons';
 import { SkyvanceSelect, type SelectOption } from './SkyvanceSelect';
 import { WordsPullUp } from './WordsPullUp';
 
@@ -37,6 +38,8 @@ interface VaultViewProps {
   folders: VaultFolderItem[];
   clients: ClientItem[];
   searchQuery: string;
+  onSearchChange: (value: string) => void;
+  onOpenMobileMenu: () => void;
   onAddVaultItems: (items: Omit<VaultItem, 'id'>[]) => void;
   onUpdateVaultItem: (id: string, updates: Partial<Omit<VaultItem, 'id'>>) => void;
   onDeleteVaultItem: (id: string) => void;
@@ -131,6 +134,8 @@ export const VaultView: React.FC<VaultViewProps> = ({
   folders,
   clients,
   searchQuery,
+  onSearchChange,
+  onOpenMobileMenu,
   onAddVaultItems,
   onUpdateVaultItem,
   onDeleteVaultItem,
@@ -726,9 +731,39 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Top Bar: Interactive Breadcrumb + New Folder + Upload Document */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
+      {/* Unified Vault Top Header: Title/Breadcrumb + Search + Actions aligned on one row */}
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          className="ib order-1 shrink-0 lg:hidden"
+          aria-label="Open navigation menu"
+        >
+          <Menu size={20} color="#F2F3F5" />
+        </button>
+
+        <label className="sr order-2 min-w-0 flex-1 sm:flex-initial sm:w-64 lg:order-2 lg:ml-auto lg:w-64 xl:w-72">
+          <SearchIcon size={18} stroke="#8C9199" />
+          <span className="sr-only">Search</span>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search folders & documents here..."
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              aria-label="Clear search"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#8C9199] hover:bg-[#282828] hover:text-[#FFFFFF]"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </label>
+
+        <div className="order-3 flex basis-full min-w-0 items-center gap-3 lg:order-1 lg:basis-auto">
           {currentPath.length > 0 ? (
             <>
               <button
@@ -792,27 +827,64 @@ export const VaultView: React.FC<VaultViewProps> = ({
             <div className="flex items-center gap-3">
               <span
                 aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border border-[#C0FF00]/30 bg-[#151811] text-[#C0FF00] shadow-[inset_0_1px_0_rgba(192,255,0,0.12)]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-white/[0.14] bg-gradient-to-b from-[#2A2D33] via-[#17181C] to-[#0D0E10] shadow-[0_10px_24px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.22)]"
               >
-                <ShieldCheck size={19} strokeWidth={2.2} />
+                <VaultIcon
+                  size={21}
+                  stroke="#F2F3F5"
+                  accentColor="#C0FF00"
+                  strokeWidth={1.9}
+                />
               </span>
               <h2 className="flex items-center text-[24px] font-extrabold leading-none tracking-tight text-[#FFFFFF] sm:text-[26px]">
                 <WordsPullUp text="Vault" className="leading-none" />
               </h2>
-              <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-[#2A2D32] bg-[#161719] px-3 text-[12px] font-bold leading-none text-[#C9CDD3]">
+              <div className="inline-flex h-8 items-center gap-2 rounded-full border border-white/[0.11] bg-gradient-to-b from-[#202227] to-[#121316] px-3.5 shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.14)]">
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full bg-[#C0FF00]"
+                  className="h-1.5 w-1.5 rounded-full bg-[#C0FF00] shadow-[0_0_8px_rgba(192,255,0,0.85)]"
                 />
-                {hasSearch
-                  ? `${visibleDocs.length} found`
-                  : `${items.length} ${items.length === 1 ? 'document' : 'documents'}`}
-              </span>
+                {hasSearch ? (
+                  <span className="flex items-baseline gap-1.5">
+                    <span className="text-[12.5px] font-extrabold tabular-nums text-[#C0FF00]">
+                      {visibleDocs.length}
+                    </span>
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#A1A6AE]">
+                      Found
+                    </span>
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <span className="hidden items-baseline gap-1.5 sm:inline-flex">
+                      <span className="text-[12.5px] font-extrabold tabular-nums text-[#FFFFFF]">
+                        {folders.filter((f) => f.parentPath.length === 0).length}
+                      </span>
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C9199]">
+                        {folders.filter((f) => f.parentPath.length === 0).length === 1
+                          ? 'Folder'
+                          : 'Folders'}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="hidden h-3 w-px bg-white/[0.12] sm:block"
+                    />
+                    <span className="inline-flex items-baseline gap-1.5">
+                      <span className="text-[12.5px] font-extrabold tabular-nums text-[#C0FF00]">
+                        {items.length}
+                      </span>
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#C9CDD3]">
+                        {items.length === 1 ? 'Doc' : 'Docs'}
+                      </span>
+                    </span>
+                  </span>
+                )}
+              </div>
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="order-4 flex flex-wrap items-center gap-2 lg:order-3">
           {(currentPath.length > 0 || hasSearch) && visibleDocs.length > 0 && (
             <div
               className="flex items-center gap-1 rounded-full border border-[#282828] bg-[#161616] p-1"
@@ -872,7 +944,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
             <span>Upload Document</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Subfolders at Current Level */}
       {childFolders.length > 0 && (

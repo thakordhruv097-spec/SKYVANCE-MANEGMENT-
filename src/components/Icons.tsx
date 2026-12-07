@@ -423,10 +423,11 @@ export const CheckIcon: React.FC<IconProps> = ({
   </svg>
 );
 
-export const VaultIcon: React.FC<IconProps> = ({
+export const VaultIcon: React.FC<IconProps & { accentColor?: string }> = ({
   size = 22,
   stroke = 'currentColor',
   strokeWidth = 2,
+  accentColor,
 }) => (
   <svg
     width={size}
@@ -440,7 +441,17 @@ export const VaultIcon: React.FC<IconProps> = ({
     aria-hidden="true"
   >
     <path d="M12 3l7 3v5c0 5-3.4 8.7-7 10-3.6-1.3-7-5-7-10V6l7-3z" />
-    <rect x="9.5" y="10.5" width="5" height="4.5" rx="1" />
-    <path d="M10.5 10.5V9a1.5 1.5 0 0 1 3 0v1.5" />
+    <rect
+      x="9.5"
+      y="10.5"
+      width="5"
+      height="4.5"
+      rx="1"
+      stroke={accentColor ?? stroke}
+    />
+    <path
+      d="M10.5 10.5V9a1.5 1.5 0 0 1 3 0v1.5"
+      stroke={accentColor ?? stroke}
+    />
   </svg>
 );

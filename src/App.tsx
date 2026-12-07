@@ -462,28 +462,28 @@ export function App() {
       />
 
       <main className="flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden p-4 pb-8 lg:h-screen lg:overflow-y-auto xl:p-6 xl:pb-8">
-        <TopBar
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          onOpenNewProject={() => {
-            setOpenedProjectId(null);
-            handleOpenNewProject();
-          }}
-          notifications={notifications}
-          onMarkAllRead={handleMarkAllRead}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          showDashboardControls={activeSection === 'dashboard' && !projectForm}
-          showSearch={!projectForm}
-          searchPlaceholder={
-            activeSection === 'projects'
-              ? 'Search projects, status, tech stack...'
-              : activeSection === 'vault'
-              ? 'Search folders & documents here...'
-              : activeSection === 'dashboard'
-              ? 'Search projects, clients...'
-              : `Search ${activeSection}...`
-          }
-        />
+        {(activeSection !== 'vault' || Boolean(projectForm)) && (
+          <TopBar
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            onOpenNewProject={() => {
+              setOpenedProjectId(null);
+              handleOpenNewProject();
+            }}
+            notifications={notifications}
+            onMarkAllRead={handleMarkAllRead}
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            showDashboardControls={activeSection === 'dashboard' && !projectForm}
+            showSearch={!projectForm}
+            searchPlaceholder={
+              activeSection === 'projects'
+                ? 'Search projects, status, tech stack...'
+                : activeSection === 'dashboard'
+                ? 'Search projects, clients...'
+                : `Search ${activeSection}...`
+            }
+          />
+        )}
 
         {projectForm ? (
           <NewProjectPage
@@ -564,6 +564,8 @@ export function App() {
             folders={vaultFolders}
             clients={INITIAL_CLIENTS}
             searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
             onAddVaultItems={handleAddVaultItems}
             onUpdateVaultItem={handleUpdateVaultItem}
             onDeleteVaultItem={handleDeleteVaultItem}
