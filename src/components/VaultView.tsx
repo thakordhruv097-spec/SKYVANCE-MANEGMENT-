@@ -842,7 +842,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
               <div className="inline-flex h-8 items-center gap-2 rounded-full border border-white/[0.11] bg-gradient-to-b from-[#202227] to-[#121316] px-3.5 shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.14)]">
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full bg-[#C0FF00] shadow-[0_0_8px_rgba(192,255,0,0.85)]"
+                  className="h-1.5 w-1.5 rounded-full bg-[#C0FF00]"
                 />
                 {hasSearch ? (
                   <span className="flex items-baseline gap-1.5">
@@ -938,7 +938,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
           <button
             type="button"
             onClick={() => openUploadModal()}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#C0FF00] bg-[#C0FF00] px-5 py-2 text-[13px] font-extrabold text-[#0E0E0E] shadow-[0_6px_22px_rgba(192,255,0,0.22)] hover:brightness-105"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#C0FF00] bg-[#C0FF00] px-5 py-2 text-[13px] font-extrabold text-[#0E0E0E] shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-[#CAFF2E]"
           >
             <Plus size={15} strokeWidth={2.5} />
             <span>Upload Document</span>
@@ -2090,7 +2090,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] rounded-full bg-[#C0FF00] px-6 py-2 text-[13.5px] font-extrabold text-[#0E0E0E] shadow-[0_6px_20px_rgba(192,255,0,0.24)] hover:brightness-105"
+                  className="min-h-[44px] rounded-full bg-[#C0FF00] px-6 py-2 text-[13.5px] font-extrabold text-[#0E0E0E] shadow-[0_6px_20px_rgba(0,0,0,0.45)] hover:bg-[#CAFF2E]"
                 >
                   {docModal.mode === 'upload'
                     ? queuedFiles.length > 1

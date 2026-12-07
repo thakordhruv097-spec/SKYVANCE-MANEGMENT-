@@ -100,10 +100,10 @@ const PRESET_TECH_STACK = [
 ];
 
 const FIELD_CLS =
-  'min-h-[46px] w-full rounded-full border border-[#282828] bg-[#0E0E0E] px-4 py-2.5 text-[14px] font-medium text-[#F2F3F5] placeholder-[#787878] outline-none transition focus:border-[#C0FF00]/65 focus:shadow-[0_0_0_3px_rgba(192,255,0,0.1)]';
+  'min-h-[46px] w-full rounded-full border border-[#282828] bg-[#0E0E0E] px-4 py-2.5 text-[14px] font-medium text-[#F2F3F5] placeholder-[#787878] outline-none transition focus:border-[#C0FF00]/65';
 
 const TEXTAREA_CLS =
-  'min-h-[96px] w-full resize-y rounded-[20px] border border-[#282828] bg-[#0E0E0E] p-4 text-[14px] font-medium leading-relaxed text-[#F2F3F5] placeholder-[#787878] outline-none transition focus:border-[#C0FF00]/65 focus:shadow-[0_0_0_3px_rgba(192,255,0,0.1)]';
+  'min-h-[96px] w-full resize-y rounded-[20px] border border-[#282828] bg-[#0E0E0E] p-4 text-[14px] font-medium leading-relaxed text-[#F2F3F5] placeholder-[#787878] outline-none transition focus:border-[#C0FF00]/65';
 
 interface SectionCardProps {
   step: number;
@@ -721,7 +721,7 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
                       }}
                       className={`flex min-h-[82px] flex-col items-center justify-center gap-2 rounded-[18px] border px-3 py-3 text-center transition ${
                         selected
-                          ? 'border-[#C0FF00] bg-[#C0FF00]/10 text-[#FFFFFF] shadow-[0_0_0_2px_rgba(192,255,0,0.12)]'
+                          ? 'border-[#C0FF00] bg-[#C0FF00]/10 text-[#FFFFFF]'
                           : 'border-[#282828] bg-[#0E0E0E] text-[#C9CDD3] hover:border-[#8C9199]/60 hover:bg-[#1D1D1D]'
                       }`}
                     >
@@ -1844,7 +1844,7 @@ export const NewProjectPage: React.FC<NewProjectPageProps> = ({
               <button
                 type="submit"
                 disabled={!isFormValid}
-                className="min-h-[46px] w-full rounded-full border border-[#C0FF00] bg-[#C0FF00] px-5 py-2.5 text-[14px] font-extrabold text-[#0E0E0E] shadow-[0_6px_22px_rgba(192,255,0,0.22)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:border-[#282828] disabled:bg-[#222222] disabled:text-[#787878] disabled:shadow-none"
+                className="min-h-[46px] w-full rounded-full border border-[#C0FF00] bg-[#C0FF00] px-5 py-2.5 text-[14px] font-extrabold text-[#0E0E0E] shadow-[0_6px_20px_rgba(0,0,0,0.45)] transition hover:bg-[#CAFF2E] disabled:cursor-not-allowed disabled:border-[#282828] disabled:bg-[#222222] disabled:text-[#787878] disabled:shadow-none"
               >
                 {isEdit ? 'Save changes' : 'Create project'}
               </button>

@@ -35,7 +35,7 @@ const STATUS_OPTIONS: SelectOption<ProjectStatus>[] = [
     value: 'On track',
     label: 'On track',
     icon: (
-      <span className="h-2 w-2 rounded-full bg-[#C0FF00] shadow-[0_0_6px_rgba(192,255,0,0.75)]" />
+      <span className="h-2 w-2 rounded-full bg-[#C0FF00]" />
     ),
   },
   {
@@ -49,7 +49,7 @@ const STATUS_OPTIONS: SelectOption<ProjectStatus>[] = [
     value: 'Delayed',
     label: 'Delayed',
     icon: (
-      <span className="h-2 w-2 rounded-full bg-[#FF5A52] shadow-[0_0_6px_rgba(255,90,82,0.7)]" />
+      <span className="h-2 w-2 rounded-full bg-[#FF5A52]" />
     ),
   },
 ];

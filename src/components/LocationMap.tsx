@@ -328,9 +328,6 @@ export const LocationMap: React.FC<LocationMapProps> = ({
                   height="34"
                   viewBox="0 0 24 24"
                   fill="none"
-                  style={{
-                    filter: 'drop-shadow(0 0 12px rgba(192, 255, 0, 0.6))',
-                  }}
                 >
                   <path
                     d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
@@ -381,7 +378,7 @@ export const LocationMap: React.FC<LocationMapProps> = ({
               }}
               transition={{ duration: 0.3 }}
             >
-              <motion.svg
+              <svg
                 width="18"
                 height="18"
                 viewBox="0 0 24 24"
@@ -390,17 +387,11 @@ export const LocationMap: React.FC<LocationMapProps> = ({
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                animate={{
-                  filter: isHovered
-                    ? 'drop-shadow(0 0 8px rgba(192, 255, 0, 0.7))'
-                    : 'drop-shadow(0 0 4px rgba(192, 255, 0, 0.35))',
-                }}
-                transition={{ duration: 0.3 }}
               >
                 <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
                 <line x1="9" x2="9" y1="3" y2="18" />
                 <line x1="15" x2="15" y1="6" y2="21" />
-              </motion.svg>
+              </svg>
             </motion.div>
 
             <div className="flex items-center gap-1.5">
@@ -424,7 +415,7 @@ export const LocationMap: React.FC<LocationMapProps> = ({
                 }}
                 transition={{ duration: 0.2 }}
               >
-                <div className="h-1.5 w-1.5 rounded-full bg-[#C0FF00] shadow-[0_0_6px_rgba(192,255,0,0.8)]" />
+                <div className="h-1.5 w-1.5 rounded-full bg-[#C0FF00]" />
                 <span className="text-[10px] font-bold tracking-wider text-[#C9CDD3] uppercase">
                   Live
                 </span>

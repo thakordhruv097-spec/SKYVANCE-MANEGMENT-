@@ -167,7 +167,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                             {item.title}
                           </span>
                           {item.unread && (
-                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#C0FF00] shadow-[0_0_8px_rgba(192,255,0,0.65)]" />
+                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#C0FF00]" />
                           )}
                         </div>
                         <p className="mt-0.5 text-[12.5px] font-medium text-[#8C9199]">

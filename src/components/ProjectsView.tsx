@@ -221,7 +221,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
           <div className="inline-flex h-8 items-center gap-2 rounded-full border border-white/[0.11] bg-gradient-to-b from-[#202227] to-[#121316] px-3.5 shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.14)]">
             <span
               aria-hidden="true"
-              className="h-1.5 w-1.5 rounded-full bg-[#C0FF00] shadow-[0_0_8px_rgba(192,255,0,0.85)]"
+              className="h-1.5 w-1.5 rounded-full bg-[#C0FF00]"
             />
             {hasSearch ? (
               <span className="flex items-baseline gap-1.5">

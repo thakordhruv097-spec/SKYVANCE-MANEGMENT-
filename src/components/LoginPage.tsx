@@ -219,7 +219,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               Work email
             </label>
             <div
-              className={`flex min-h-[44px] items-center gap-2.5 rounded-full border bg-black/35 px-3.5 backdrop-blur-md transition focus-within:border-[#C0FF00]/75 focus-within:shadow-[0_0_0_3px_rgba(192,255,0,0.12)] ${
+              className={`flex min-h-[44px] items-center gap-2.5 rounded-full border bg-black/35 px-3.5 backdrop-blur-md transition focus-within:border-[#C0FF00]/75 ${
                 touched.email && !isEmailValid ? 'border-[#FF5A52]' : 'border-white/12'
               }`}
             >
@@ -251,7 +251,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               Password
             </label>
             <div
-              className={`flex min-h-[44px] items-center gap-2.5 rounded-full border bg-black/35 pl-3.5 pr-1 backdrop-blur-md transition focus-within:border-[#C0FF00]/75 focus-within:shadow-[0_0_0_3px_rgba(192,255,0,0.12)] ${
+              className={`flex min-h-[44px] items-center gap-2.5 rounded-full border bg-black/35 pl-3.5 pr-1 backdrop-blur-md transition focus-within:border-[#C0FF00]/75 ${
                 touched.password && !isPasswordValid
                   ? 'border-[#FF5A52]'
                   : 'border-white/12'
@@ -324,7 +324,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
           <div className="mt-0.5 flex flex-col gap-2">
             <button
               type="submit"
-              className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#C0FF00] bg-[#C0FF00] px-5 py-2.5 text-[13.5px] font-extrabold text-[#0E0E0E] shadow-[0_8px_24px_rgba(192,255,0,0.25)] transition hover:brightness-105"
+              className="group inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#C0FF00] bg-[#C0FF00] px-5 py-2.5 text-[13.5px] font-extrabold text-[#0E0E0E] shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition hover:bg-[#CAFF2E]"
             >
               <span>Sign in to workspace</span>
               <ArrowRight

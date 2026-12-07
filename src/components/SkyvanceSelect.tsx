@@ -75,7 +75,7 @@ export function SkyvanceSelect<T extends string>({
           compact ? 'min-h-[38px] px-3.5 py-1.5 text-[13px]' : 'min-h-[44px] px-4 py-2.5 text-[14px]'
         } ${
           open
-            ? 'border-[#C0FF00]/65 shadow-[0_0_0_3px_rgba(192,255,0,0.12)]'
+            ? 'border-[#C0FF00]/65'
             : 'border-[#282828] hover:border-[#8C9199]/60'
         }`}
       >

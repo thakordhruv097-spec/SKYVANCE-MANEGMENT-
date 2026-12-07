@@ -197,7 +197,7 @@ export const SkyvanceDatePicker: React.FC<SkyvanceDatePickerProps> = ({
             : 'min-h-[46px] px-4 py-2.5 text-[14px]'
         } ${
           open
-            ? 'border-[#C0FF00]/65 shadow-[0_0_0_3px_rgba(192,255,0,0.12)]'
+            ? 'border-[#C0FF00]/65'
             : invalid
               ? 'border-[#FF5A52]'
               : 'border-[#282828] hover:border-[#8C9199]/60'
@@ -279,7 +279,7 @@ export const SkyvanceDatePicker: React.FC<SkyvanceDatePickerProps> = ({
                   onClick={() => handleSelectIso(cell.iso)}
                   className={`relative flex h-9 w-full items-center justify-center rounded-full text-[13px] transition ${
                     isSelected
-                      ? 'bg-[#C0FF00] font-extrabold text-[#0E0E0E] shadow-[0_4px_14px_rgba(192,255,0,0.3)]'
+                      ? 'bg-[#C0FF00] font-extrabold text-[#0E0E0E]'
                       : isToday
                         ? 'border border-[#C0FF00]/55 bg-[#C0FF00]/10 font-bold text-[#C0FF00] hover:bg-[#C0FF00]/20'
                         : cell.inCurrentMonth
